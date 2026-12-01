@@ -2084,10 +2084,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // V224 (2026-12-01): Park Chan-wook documentary on the homepage, first project
+  // (the site mainly serves sound-to-image prospecting).
+  if (mainVersion >= 224) {
+    homepageProjects.push({
+      id: "park-chan-wook-home",
+      title: "PARK CHAN-WOOK, L’ART DE LA VENGEANCE",
+      type: "video",
+      category: "sound-to-image",
+      homeCredit: "MUSIC BY RAYAN MADE IT",
+      director: "A documentary directed by Pierre-Paul Puljiz",
+      displayMeta: "SOUND TO IMAGE / VIDEO",
+      // V225: sharper poster (re-extracted from the original video, 2560px)
+      thumbnail: mainVersion >= 225 ? "miniatures/paul_parkchanwook_hd.jpg" : "miniatures/paul_parkchanwook_2_crop.jpg",
+      video: "video/web/paul_parkchanwook.mp4"
+    });
+  }
+
   // Added 2026-11-19: Homepage order requested by Rayan (projects not listed keep their order, at the end)
   if (mainVersion >= 168) {
     const homepageOrderIds = [
+      ...(mainVersion >= 224 && mainVersion < 226 ? ["park-chan-wook-home"] : []),
       "moran-the-dream-i-never-had",
+      // V226: The Dream first (sharpest opening image), Park Chan-wook second
+      ...(mainVersion >= 226 ? ["park-chan-wook-home"] : []),
       "velib-bleu",
       "sidi-casse",
       "sean-tfkpourlafindumonde",
@@ -2127,7 +2147,7 @@ document.addEventListener('DOMContentLoaded', () => {
       availability: "AVAILABLE EXCLUSIVELY ON CINÉ+ OCS",
       externalUrl: "https://www.canalplus.com/cinema/park-chan-wook-l-art-de-la-vengeance/h/31422840_50002",
       externalLabel: "WATCH ON CANAL+",
-      thumbnail: mainVersion >= 161 ? "miniatures/paul_parkchanwook_2_crop.jpg" : "miniatures/paul_parkchanwook.jpg",
+      thumbnail: mainVersion >= 225 ? "miniatures/paul_parkchanwook_hd.jpg" : (mainVersion >= 161 ? "miniatures/paul_parkchanwook_2_crop.jpg" : "miniatures/paul_parkchanwook.jpg"),
       video: mainVersion >= 161 ? "video/web/paul_parkchanwook.mp4" : null,
       opticalOffsetX: 0
     },
@@ -2806,7 +2826,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       let newTypeText = '';
       if (currentVersion >= 129 && proj) {
-        if (proj.id === "moran-the-dream-i-never-had") {
+        if (currentVersion >= 224 && proj.homeCredit) {
+          newTypeText = proj.homeCredit;
+        } else if (proj.id === "moran-the-dream-i-never-had") {
           newTypeText = "MUSIC & SOUND DESIGN BY RAYAN MADE IT";
         } else {
           newTypeText = "MUSIC PRODUCED BY RAYAN MADE IT";
@@ -15879,6 +15901,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  // V224: momentum-aware wheel / trackpad gesture detector.
+  // Returns a function fed with each wheel deltaY; it returns true once per
+  // swipe, when the swipe has travelled 'threshold'. A new swipe is recognised
+  // after a pause, a change of direction, or when the deltas rise again while
+  // the previous swipe's inertia was fading (a new push of the fingers).
+  function rmiCreateWheelGesture(threshold) {
+    let lastTs = 0, lastAbs = 0, lastSign = 0, consumed = false, acc = 0, triggerTs = 0, minSinceTrigger = Infinity;
+    return function(deltaY) {
+      const now = performance.now();
+      const abs = Math.abs(deltaY), sign = Math.sign(deltaY);
+      const gap = now - lastTs;
+      let fresh = gap > 110 || (sign !== 0 && lastSign !== 0 && sign !== lastSign);
+      if (!fresh && consumed && now - triggerTs > 120) {
+        minSinceTrigger = Math.min(minSinceTrigger, abs);
+        // inertia only decays: a clear rise above the lowest recent value is a new swipe
+        if (abs >= 8 && abs > minSinceTrigger * 1.8 && abs > lastAbs * 1.25) fresh = true;
+      }
+      if (fresh) { consumed = false; acc = 0; }
+      lastTs = now; lastAbs = abs; if (sign) lastSign = sign;
+      if (consumed) return false;
+      acc += deltaY;
+      if (Math.abs(acc) >= threshold) {
+        consumed = true; acc = 0; triggerTs = now; minSinceTrigger = Infinity;
+        return true;
+      }
+      return false;
+    };
+  }
+
   // V110-V114 Dedicated Vertical Wheel / Trackpad / Touch Swipe Controller for Homepage
   function setupV110HomepageVerticalNavigation() {
     const versionMatch = __rmiVersionMatch();
@@ -15898,6 +15949,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const TOUCH_THRESHOLD = 40;
     const LOCK_DURATION = (currentVersion >= 114) ? 150 : ((currentVersion === 113) ? 180 : ((currentVersion === 112) ? 280 : ((currentVersion === 111) ? 650 : 560)));
     const GESTURE_GAP = (currentVersion >= 114) ? 70 : 90; // 70ms gap in V114 for instant re-arming
+
+    const rmiHomeWheel = rmiCreateWheelGesture(50);
 
     function triggerHomepageProjectChange(direction) {
       // direction: 1 for NEXT (swipe up / scroll down), -1 for PREVIOUS (swipe down / scroll up)
@@ -15934,6 +15987,16 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       if (typeof resetUiTimeout === 'function') {
         resetUiTimeout();
+      }
+
+      if (currentVersion >= 224) {
+        // V224: a new trackpad swipe is recognised even while the previous one
+        // is still sending its inertia (momentum) events, so projects can be
+        // chained without waiting for the image to settle.
+        if (rmiHomeWheel(e.deltaY) && !isHomeTransitioning) {
+          triggerHomepageProjectChange(e.deltaY > 0 ? 1 : -1);
+        }
+        return;
       }
 
       if (currentVersion >= 113) {
@@ -17447,10 +17510,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function showStiProjectV151(newIndex) {
+  function showStiProjectV151(newIndex, dirHint) {
     if (newIndex < 0 || newIndex >= soundToImageAudiovisualProjects.length) return;
     if (newIndex === currentStiV151Index && document.querySelector('.sti-v151-project')) return;
     if (isStiV151Transitioning) return;
+    if (mainVersion >= 224) return slideStiProjectV224(newIndex, dirHint);
 
     isStiV151Transitioning = true;
     const stage = document.getElementById('stiStage');
@@ -17507,6 +17571,71 @@ document.addEventListener('DOMContentLoaded', () => {
         isStiV151Transitioning = false;
       }
     }, 320);
+  }
+
+  // V224: Sound to Image changes project with the same vertical slide as
+  // Production: the outgoing project leaves upwards/downwards while the next
+  // one arrives from the other side, as one column. Computer: Production timing
+  // (1.15s, ease-in-out); phone: the softer phone glide.
+  function slideStiProjectV224(newIndex, dirHint) {
+    const stage = document.getElementById('stiStage');
+    const container = document.getElementById('stiProjectContainer');
+    if (!stage || !container) return;
+    isStiV151Transitioning = true;
+    const prevIndex = currentStiV151Index;
+    const dir = dirHint ? Math.sign(dirHint) : (newIndex > prevIndex ? 1 : -1);
+
+    currentStiV151Index = newIndex;
+    const counterEl = document.getElementById('stiCounter');
+    if (counterEl) {
+      counterEl.textContent = `${String(newIndex + 1).padStart(2, '0')} / ${String(soundToImageAudiovisualProjects.length).padStart(2, '0')}`;
+    }
+    stage.querySelectorAll('.sti-v149-dot').forEach((dot, idx) => dot.classList.toggle('active', idx === newIndex));
+
+    const oldProj = container.querySelector('.sti-v151-project') || container.querySelector('.sti-v149-project');
+    if (oldProj) {
+      const vid = oldProj.querySelector('.sti-v148-video');
+      if (vid) { try { vid.pause(); } catch (e) {} }
+      oldProj.setAttribute('data-playback-state', 'IDLE');
+      oldProj.style.pointerEvents = 'none';
+    }
+
+    const tmp = document.createElement('div');
+    tmp.innerHTML = renderStiProjectV151(newIndex);
+    const newProj = tmp.querySelector('.sti-v151-project');
+    if (!newProj) { isStiV151Transitioning = false; return; }
+    const isPhone = window.matchMedia('(max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px)').matches;
+    const ms = isPhone ? 850 : 1150;
+    const ease = isPhone ? 'cubic-bezier(0.33, 1, 0.68, 1)' : 'cubic-bezier(0.62, 0, 0.38, 1)';
+
+    newProj.style.transition = 'none';
+    newProj.style.transform = `translateY(${dir * 100}%)`;
+    container.appendChild(newProj);
+    wireStiV151Events(newProj, newIndex);
+    if (oldProj) { oldProj.style.transition = 'none'; oldProj.style.transform = 'translateY(0)'; }
+    void newProj.offsetWidth;
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        newProj.style.transition = `transform ${ms}ms ${ease}`;
+        newProj.style.transform = 'translateY(0)';
+        if (oldProj) {
+          oldProj.style.transition = `transform ${ms}ms ${ease}`;
+          oldProj.style.transform = `translateY(${-dir * 100}%)`;
+        }
+      });
+    });
+
+    setTimeout(() => {
+      if (oldProj) {
+        const vid = oldProj.querySelector('.sti-v148-video');
+        if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) {} }
+        oldProj.remove();
+      }
+      newProj.style.removeProperty('transition');
+      newProj.style.removeProperty('transform');
+      isStiV151Transitioning = false;
+    }, ms + 30);
   }
 
   function initStiV151() {
@@ -17567,8 +17696,20 @@ document.addEventListener('DOMContentLoaded', () => {
     let stiLockout = false;
     const stiSection = document.getElementById('soundToImage');
     if (stiSection) {
+      const stiWheelV224 = rmiCreateWheelGesture(30);
       stiSection.addEventListener('wheel', (e) => {
         if (!stiSection.classList.contains('active')) return;
+        if (mainVersion >= 224) {
+          // V224: one project per trackpad swipe, inertia ignored (see rmiCreateWheelGesture).
+          // V225: sideways trackpad swipes work too (the dominant axis is used).
+          const d = (mainVersion >= 225 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) ? e.deltaX : e.deltaY;
+          const go = stiWheelV224(d);
+          if (!go || isStiV151Transitioning) return;
+          const dir = d > 0 ? 1 : -1;
+          const targetIdx = (currentStiV151Index + dir + soundToImageAudiovisualProjects.length) % soundToImageAudiovisualProjects.length;
+          showStiProjectV151(targetIdx, dir);
+          return;
+        }
         if (stiLockout || isStiV151Transitioning) return;
         if (Math.abs(e.deltaY) < 30) return;
 
@@ -17594,7 +17735,7 @@ document.addEventListener('DOMContentLoaded', () => {
             stiLockout = true;
             const dir = deltaY > 0 ? 1 : -1;
             const targetIdx = (currentStiV151Index + dir + soundToImageAudiovisualProjects.length) % soundToImageAudiovisualProjects.length;
-            showStiProjectV151(targetIdx);
+            showStiProjectV151(targetIdx, dir);
             setTimeout(() => { stiLockout = false; }, 600);
           }
         }

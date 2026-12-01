@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 223;</script>
+  <script>window.RMI_SITE_VERSION = 226;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -1587,6 +1587,37 @@
       .rmi-mail-menu .rmi-mail-option { font-size: 0.66rem; padding: 10px 6px; }
     }
   </style>
+  <style>
+    /* V225: SOUND TO IMAGE COUNTER AT THE TOP RIGHT ON COMPUTERS, exactly where
+       Production shows its counter (header, 56px from the right edge, same
+       type). Phones already have it there (V201). On computers the counter is
+       moved to the page body by the script at the end of the page (inside the
+       section, its entrance animation would pin it to the section instead of
+       the window); it is only shown while Sound to Image is open. */
+    body > #stiCounter {
+      display: none !important;
+    }
+    body.soundToImage-active > #stiCounter {
+      display: block !important;
+      position: fixed !important;
+      top: 30.8px !important;
+      right: 56px !important;
+      left: auto !important;
+      bottom: auto !important;
+      transform: none !important;
+      margin: 0 !important;
+      font-family: "Neue Montreal", Arial, sans-serif !important;
+      font-size: 11.52px !important;
+      line-height: 18.432px !important;
+      letter-spacing: 0.576px !important;
+      font-weight: 400 !important;
+      text-transform: none !important;
+      color: rgb(245, 244, 240) !important;
+      opacity: 1 !important;
+      z-index: 1001 !important;
+      pointer-events: none !important;
+    }
+  </style>
 </head>
 <body class="home-active theme-dark-interface"> <!-- Toggle home-active class to hide footer dynamically, default to dark interface -->
 
@@ -1769,7 +1800,7 @@
     </div>
   </footer>
 
-  <!-- RAYAN MADE IT — V223 Smartphone Touch & Gesture Engine -->
+  <!-- RAYAN MADE IT — V226 Smartphone Touch & Gesture Engine -->
   <script>
     (function() {
       'use strict';
@@ -1971,7 +2002,7 @@
             const total = stiDots.length;
             const nextIdx = (activeIdx + direction + total) % total;
             if (typeof window.showStiProjectV151 === 'function') {
-              window.showStiProjectV151(nextIdx);
+              window.showStiProjectV151(nextIdx, direction);   // V224: direction for the vertical slide
             } else if (stiDots[nextIdx]) {
               stiDots[nextIdx].click();
             }
@@ -2726,6 +2757,24 @@
       document.addEventListener('touchmove', onMove, { passive: false, capture: true });
       document.addEventListener('touchend', onEnd, { passive: true, capture: true });
       document.addEventListener('touchcancel', onEnd, { passive: true, capture: true });
+    })();
+  </script>
+  <script>
+    /* V225: computers: Sound to Image counter in the header area (see the V225
+       style block). Phones keep it inside the section (V201 styles). */
+    (function() {
+      const MOBILE_MQ = '(max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px)';
+      const place = () => {
+        const c = document.getElementById('stiCounter');
+        const stage = document.getElementById('stiStage');
+        if (!c || !stage) return;
+        const phone = window.matchMedia(MOBILE_MQ).matches;
+        if (!phone && c.parentElement !== document.body) document.body.appendChild(c);
+        else if (phone && c.parentElement === document.body) stage.appendChild(c);
+      };
+      document.addEventListener('DOMContentLoaded', () => setTimeout(place, 0));
+      window.addEventListener('resize', place);
+      window.matchMedia(MOBILE_MQ).addEventListener('change', place);
     })();
   </script>
 </body>
