@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 213;</script>
+  <script>window.RMI_SITE_VERSION = 216;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -30,7 +30,9 @@
         "image": "https://www.rayanmadeit.com/assets/icons/og-image.jpg",
         "jobTitle": "Composer, music producer and sound designer",
         "description": "Paris-based composer and sound artist. Music production and sound design for artists, films and images.",
-        "address": { "@type": "PostalAddress", "addressLocality": "Paris", "addressCountry": "FR" }
+        "address": { "@type": "PostalAddress", "addressLocality": "Paris", "addressCountry": "FR" },
+        "email": "mailto:contact@rayanmadeit.com",
+        "sameAs": ["https://www.instagram.com/rayanmade_it/"]
       }
     ]
   }
@@ -1508,6 +1510,79 @@
       backface-visibility: hidden !important;
     }
   </style>
+  <style>
+    /* V215/V216: CONTACT EMAIL CHOOSER. Under the envelope: Gmail, the
+       visitor's mail app, copy the address. V216: opens on hover with a mouse
+       (tap on touch screens), items fade in one after the other. */
+    .rmi-mail-menu {
+      position: fixed;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      /* The top padding covers the gap under the icon, so the pointer can
+         travel from the icon to the menu without closing it. */
+      padding: 16px 26px 18px;
+      transform: translateX(-50%);
+      pointer-events: none;
+      visibility: hidden;
+      transition: visibility 0s linear 0.2s;
+      font-family: var(--font-sans);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .rmi-mail-menu.is-open {
+      pointer-events: auto;
+      visibility: visible;
+      transition: visibility 0s;
+    }
+    .rmi-mail-menu > * {
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .rmi-mail-menu.is-open > * {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .rmi-mail-menu.is-open > :nth-child(1) { transition-delay: 0ms; }
+    .rmi-mail-menu.is-open > :nth-child(2) { transition-delay: 55ms; }
+    .rmi-mail-menu.is-open > :nth-child(3) { transition-delay: 110ms; }
+    .rmi-mail-menu.is-open > :nth-child(4) { transition-delay: 165ms; }
+    .rmi-mail-menu .rmi-mail-address {
+      font-size: 0.62rem;
+      letter-spacing: 0.15em;
+      color: rgba(245, 244, 240, 0.42);
+      text-transform: none;
+      padding-bottom: 4px;
+    }
+    .rmi-mail-menu .rmi-mail-option {
+      background: none;
+      border: 0;
+      padding: 5px 4px;
+      font: inherit;
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      color: rgba(245, 244, 240, 0.65);
+      text-decoration: none;
+      text-transform: uppercase;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .rmi-mail-menu.is-open .rmi-mail-option:hover,
+    .rmi-mail-menu.is-open .rmi-mail-option:focus-visible {
+      color: rgba(245, 244, 240, 1);
+      outline: none;
+      transition-delay: 0ms;
+    }
+    @media (max-width: 767px) {
+      .rmi-mail-menu { gap: 8px; padding: 14px 20px 16px; }
+      .rmi-mail-menu .rmi-mail-option { font-size: 0.66rem; padding: 10px 6px; }
+    }
+  </style>
 </head>
 <body class="home-active theme-dark-interface"> <!-- Toggle home-active class to hide footer dynamically, default to dark interface -->
 
@@ -1648,7 +1723,7 @@
       <!-- Centered SVG Icons -->
       <div class="contact-center-content">
         <!-- Email Icon Link -->
-        <a href="mailto:rayanmadeit@gmail.com" class="contact-icon-link" aria-label="Send Email">
+        <a href="mailto:contact@rayanmadeit.com" class="contact-icon-link" aria-label="Send Email">
           <svg viewBox="0 0 100 100" class="contact-svg-icon">
             <rect x="10" y="20" width="80" height="60" rx="16" fill="currentColor" />
             <path d="M15 28 L50 56 L85 28" fill="none" stroke="#111110" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
@@ -1690,7 +1765,7 @@
     </div>
   </footer>
 
-  <!-- RAYAN MADE IT — V213 Smartphone Touch & Gesture Engine -->
+  <!-- RAYAN MADE IT — V216 Smartphone Touch & Gesture Engine -->
   <script>
     (function() {
       'use strict';
@@ -2222,6 +2297,128 @@
             }
           });
         }
+      });
+    })();
+  </script>
+  <script>
+    /* V215/V216: CONTACT EMAIL CHOOSER (see the style block in the head).
+       Without JavaScript the envelope keeps its plain mailto link.
+       V216: Gmail opens the Gmail app on phones (web Gmail if it is not
+       installed) and the full Gmail inbox with a new message on computers. */
+    (function() {
+      const ADDRESS = 'contact@rayanmadeit.com';
+      const MAILTO = 'mailto:' + ADDRESS;
+      // Full Gmail interface with a docked new message, already addressed.
+      const GMAIL_WEB = 'https://mail.google.com/mail/?extsrc=mailto&url=' + encodeURIComponent(MAILTO);
+      const ua = navigator.userAgent || '';
+      const IS_IOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const IS_ANDROID = /Android/.test(ua);
+      const CAN_HOVER = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+      const openGmail = () => {
+        if (IS_ANDROID) {
+          window.location.href = 'intent:' + ADDRESS + '#Intent;scheme=mailto;package=com.google.android.gm;S.browser_fallback_url=' + encodeURIComponent(GMAIL_WEB) + ';end';
+          return;
+        }
+        if (IS_IOS) {
+          // Try the Gmail app; if the page is still visible shortly after,
+          // the app is not installed: open web Gmail instead.
+          let left = false;
+          const onHide = () => { if (document.hidden) left = true; };
+          document.addEventListener('visibilitychange', onHide);
+          window.location.href = 'googlegmail://co?to=' + encodeURIComponent(ADDRESS);
+          setTimeout(() => {
+            document.removeEventListener('visibilitychange', onHide);
+            if (!left && !document.hidden) window.location.href = GMAIL_WEB;
+          }, 1200);
+          return;
+        }
+        window.open(GMAIL_WEB, '_blank', 'noopener');
+      };
+
+      document.addEventListener('DOMContentLoaded', function() {
+        const link = document.querySelector('#contact a.contact-icon-link[href^="mailto:"]');
+        if (!link) return;
+
+        const menu = document.createElement('div');
+        menu.className = 'rmi-mail-menu';
+        menu.setAttribute('role', 'menu');
+        menu.innerHTML =
+          '<span class="rmi-mail-address">' + ADDRESS + '</span>' +
+          '<a class="rmi-mail-option rmi-mail-gmail" role="menuitem" href="' + GMAIL_WEB + '" target="_blank" rel="noopener">Gmail</a>' +
+          '<a class="rmi-mail-option" role="menuitem" href="' + MAILTO + '">Mail app</a>' +
+          '<button class="rmi-mail-option rmi-mail-copy" role="menuitem" type="button">Copy address</button>';
+        document.body.appendChild(menu);
+        const copyBtn = menu.querySelector('.rmi-mail-copy');
+
+        let closeTimer = null;
+        const place = () => {
+          const r = link.getBoundingClientRect();
+          menu.style.left = (r.left + r.width / 2) + 'px';
+          menu.style.top = r.bottom + 'px';
+        };
+        const open = () => {
+          clearTimeout(closeTimer);
+          place();
+          menu.classList.add('is-open');
+          link.setAttribute('aria-expanded', 'true');
+        };
+        const close = () => {
+          clearTimeout(closeTimer);
+          menu.classList.remove('is-open');
+          link.setAttribute('aria-expanded', 'false');
+          setTimeout(() => { if (!isOpen()) copyBtn.textContent = 'Copy address'; }, 250);
+        };
+        const closeSoon = () => { clearTimeout(closeTimer); closeTimer = setTimeout(close, 160); };
+        const isOpen = () => menu.classList.contains('is-open');
+
+        link.setAttribute('aria-haspopup', 'menu');
+        link.setAttribute('aria-expanded', 'false');
+
+        if (CAN_HOVER) {
+          // Mouse: open while the pointer is over the icon or the menu.
+          link.addEventListener('mouseenter', open);
+          link.addEventListener('mouseleave', closeSoon);
+          menu.addEventListener('mouseenter', open);
+          menu.addEventListener('mouseleave', closeSoon);
+          link.addEventListener('focus', open);
+        }
+        link.addEventListener('click', e => {
+          e.preventDefault();
+          if (CAN_HOVER) { open(); return; }
+          isOpen() ? close() : open();
+        });
+
+        menu.querySelector('.rmi-mail-gmail').addEventListener('click', e => {
+          e.preventDefault();
+          openGmail();
+          setTimeout(close, 150);
+        });
+        menu.querySelector('a[href^="mailto:"]').addEventListener('click', () => setTimeout(close, 150));
+
+        copyBtn.addEventListener('click', () => {
+          const done = () => { copyBtn.textContent = 'Copied'; if (!CAN_HOVER) setTimeout(close, 1100); };
+          const fallback = () => {
+            const t = document.createElement('textarea');
+            t.value = ADDRESS; t.setAttribute('readonly', '');
+            t.style.position = 'fixed'; t.style.opacity = '0';
+            document.body.appendChild(t); t.select();
+            try { document.execCommand('copy'); } catch (err) {}
+            document.body.removeChild(t); done();
+          };
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(ADDRESS).then(done, fallback);
+          } else { fallback(); }
+        });
+
+        document.addEventListener('click', e => {
+          if (isOpen() && !menu.contains(e.target) && !link.contains(e.target)) close();
+        }, true);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen()) close(); });
+        window.addEventListener('resize', () => { if (isOpen()) place(); });
+        const contact = document.getElementById('contact');
+        if (contact) new MutationObserver(() => { if (!contact.classList.contains('active')) close(); })
+          .observe(contact, { attributes: true, attributeFilter: ['class'] });
       });
     })();
   </script>
