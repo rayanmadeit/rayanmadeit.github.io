@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 221;</script>
+  <script>window.RMI_SITE_VERSION = 222;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -1769,7 +1769,7 @@
     </div>
   </footer>
 
-  <!-- RAYAN MADE IT — V221 Smartphone Touch & Gesture Engine -->
+  <!-- RAYAN MADE IT — V222 Smartphone Touch & Gesture Engine -->
   <script>
     (function() {
       'use strict';
@@ -2455,27 +2455,47 @@
     })();
   </script>
   <script>
-    /* V217: FINGER-DRAG ON PRODUCTION (phones). The project column follows the
-       finger up and down like a feed: release past ~18% of the screen or with a
-       quick flick and it settles on the next/previous project in ~0.2-0.4s;
-       otherwise it springs back. A new swipe can start straight away (an
-       unfinished settle is completed instantly). Only when the player is closed;
-       with the player open the V195 fold + slide is kept. Left/right swipes keep
-       the V196 behaviour. Uses window.__rmiProductionHooks (script.js V217). */
+    /* V217/V222: FINGER-DRAG ON PRODUCTION (phones). The project column follows
+       the finger up and down like a feed. On release past ~18% of the screen or
+       with a flick it glides to the next/previous project, otherwise it glides
+       back. Only when the player is closed (with the player open the V195 fold +
+       slide is kept). Left/right swipes keep the V196 behaviour.
+       V222: smoother glide (0.45-0.75s, the soft V192 ease-out) and a new swipe
+       CATCHES the column where it is mid-glide, with no jump: the previous and
+       the next projects are both kept around the current one (a third slot is
+       added to the rail), so a flick during a glide goes one project further,
+       continuously, like a feed.
+       Uses window.__rmiProductionHooks (script.js V217). */
     (function() {
       const MOBILE_MQ = '(max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px)';
       const OPEN = ['state-open', 'state-opening', 'is-listening', 'is-panel-shown', 'state-closing'];
       const EXCLUDE = '.menu-toggle, #menuToggle, nav, .nav-link, .nav-links-wrapper, .v74-close-btn, .v74-spotify, .v74-ep-tracklist, .rmi-fs-btn';
       const DECIDE_PX = 8;
       const COMMIT_RATIO = 0.18;
-      const FLICK_SPEED = 0.35;     // px per ms
-      const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+      const FLICK_SPEED = 0.35;                       // px per ms
+      const EASE = 'cubic-bezier(0.25, 1, 0.5, 1)';   // same soft ease-out as the V192 rail
+      const GLIDE_MIN = 450, GLIDE_MAX = 750;         // ms for one screen; scaled by distance
 
       let g = null;          // current gesture
-      let settle = null;     // running settle animation { finish() }
+      let settle = null;     // running glide { cancel(), target }
 
       const hooks = () => window.__rmiProductionHooks;
       const el = id => document.getElementById(id);
+
+      // Slots: current (script.js), below = script.js adjacent slot, above = extra slot.
+      function slots() {
+        const rail = el('v86Rail');
+        let above = el('rmiSlotAbove');
+        if (!above && rail) {
+          above = document.createElement('div');
+          above.id = 'rmiSlotAbove';
+          above.className = 'v86-project-slot v86-slot-adjacent place-above';
+          above.style.display = 'none';
+          rail.appendChild(above);
+        }
+        return { rail, cur: el('v86SlotCurrent'), below: el('v86SlotAdjacent'), above };
+      }
+      const sideSlot = (S, dir) => dir > 0 ? S.below : S.above;
 
       const setRail = (rail, y, ms) => {
         if (ms) {
@@ -2487,8 +2507,12 @@
         }
         rail.style.transform = 'translateY(' + y + 'px)';
       };
+      const railY = rail => {
+        const t = getComputedStyle(rail).transform;
+        return (!t || t === 'none') ? 0 : new DOMMatrix(t).m42;
+      };
       const releaseRail = rail => {
-        ['transition-property', 'transition-duration', 'timing-function', 'transition-timing-function'].forEach(p => rail.style.removeProperty(p));
+        ['transition-property', 'transition-duration', 'transition-timing-function'].forEach(p => rail.style.removeProperty(p));
         rail.style.transition = 'none';
         rail.style.transform = 'translateY(0)';
       };
@@ -2507,75 +2531,119 @@
         return true;
       }
 
-      function prepare(dir) {
-        const h = hooks();
-        const total = h.total();
-        const idx = (h.getIndex() + dir + total) % total;
-        const adj = el('v86SlotAdjacent');
-        adj.innerHTML = h.html(idx);
-        adj.className = 'v86-project-slot v86-slot-adjacent ' + (dir > 0 ? 'place-below' : 'place-above');
-        adj.style.display = 'block';
-        g.dir = dir; g.idx = idx; g.created = performance.now();
-      }
+      const idxAt = dir => { const h = hooks(), n = h.total(); return (h.getIndex() + dir + n) % n; };
 
-      function finalize(idx, created) {
-        const h = hooks();
-        const rail = el('v86Rail'), cur = el('v86SlotCurrent'), adj = el('v86SlotAdjacent');
-        // Move the already-rendered project (loaded cover, no flash) into the current slot.
-        cur.replaceChildren(...Array.from(adj.childNodes));
-        adj.style.display = 'none';
-        adj.innerHTML = '';
-        adj.className = 'v86-project-slot v86-slot-adjacent';
-        releaseRail(rail);
-        rail.getBoundingClientRect();
-        // Credits keep scrolling from where they were.
-        const track = cur.querySelector('.v47-marquee-track');
+      // Render the project on one side if that slot does not already hold it.
+      function fill(slot, dir) {
+        const idx = idxAt(dir);
+        if (slot.style.display === 'block' && slot.dataset.rmiIdx === String(idx)) return;
+        slot.innerHTML = hooks().html(idx);
+        slot.className = 'v86-project-slot v86-slot-adjacent ' + (dir > 0 ? 'place-below' : 'place-above');
+        slot.style.display = 'block';
+        slot.dataset.rmiIdx = String(idx);
+        slot.dataset.rmiCreated = String(performance.now());
+      }
+      function empty(slot) {
+        slot.style.display = 'none';
+        slot.innerHTML = '';
+        slot.className = 'v86-project-slot v86-slot-adjacent' + (slot.id === 'rmiSlotAbove' ? ' place-above' : '');
+        delete slot.dataset.rmiIdx;
+        delete slot.dataset.rmiCreated;
+      }
+      const moveNodes = (from, to) => to.replaceChildren(...Array.from(from.childNodes));
+
+      // Make the project on side 'dir' the current one. keepAround: keep the
+      // column continuous around the new current project (used when a glide is
+      // caught by a new touch); otherwise the side slots are cleared.
+      function shift(dir, keepAround) {
+        const h = hooks(), S = slots();
+        const target = sideSlot(S, dir), other = sideSlot(S, -dir);
+        const idx = Number(target.dataset.rmiIdx);
+        const created = Number(target.dataset.rmiCreated) || performance.now();
+        const oldCreated = performance.now();
+        if (keepAround) {
+          // old current -> opposite side, target -> current, new project -> target side
+          other.replaceChildren(...Array.from(S.cur.childNodes));
+          other.className = 'v86-project-slot v86-slot-adjacent ' + (dir > 0 ? 'place-above' : 'place-below');
+          other.style.display = 'block';
+          other.dataset.rmiIdx = String(h.getIndex());
+          other.dataset.rmiCreated = String(oldCreated);
+        }
+        moveNodes(target, S.cur);
+        empty(target);
+        if (!keepAround) empty(other);
+        const track = S.cur.querySelector('.v47-marquee-track');
         if (track) track.style.animationDelay = '-' + ((performance.now() - created) / 1000).toFixed(3) + 's';
-        cur.scrollTop = 0;
+        S.cur.scrollTop = 0;
         const counter = el('projectCounter');
         if (counter) {
-          const total = h.total();
-          counter.textContent = String(idx + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
+          const n = h.total();
+          counter.textContent = String(idx + 1).padStart(2, '0') + ' / ' + String(n).padStart(2, '0');
         }
         h.commit(idx);
-        h.lock(false);
+        if (keepAround) fill(target, dir);
       }
 
-      function springBack() {
-        const rail = el('v86Rail'), adj = el('v86SlotAdjacent');
-        adj.style.display = 'none';
-        adj.innerHTML = '';
-        adj.className = 'v86-project-slot v86-slot-adjacent';
-        releaseRail(rail);
+      function endAll() {
+        const S = slots();
+        empty(S.below); empty(S.above);
+        releaseRail(S.rail);
+        S.rail.getBoundingClientRect();
         hooks().lock(false);
       }
 
-      function animate(toY, ms, done) {
-        const rail = el('v86Rail');
-        let finished = false, timer = null;
+      // Glide the column to a snap: target -1 (previous), 0 (stay), +1 (next).
+      function glideTo(target, fromY, hgt) {
+        const S = slots();
+        const toY = -target * hgt;
+        const dist = Math.min(1.5, Math.abs(toY - fromY) / hgt);
+        const ms = Math.round(Math.max(260, GLIDE_MIN + (GLIDE_MAX - GLIDE_MIN) * Math.min(1, dist)) * (dist > 1 ? 1.1 : 1));
+        let done = false, timer = null;
         const finish = () => {
-          if (finished) return;
-          finished = true; clearTimeout(timer); settle = null;
-          done();
+          if (done) return;
+          done = true; clearTimeout(timer); settle = null;
+          if (target) shift(target, false);
+          endAll();
         };
-        settle = { finish };
+        const cancel = () => { done = true; clearTimeout(timer); settle = null; };
+        settle = { cancel, target, h: hgt };
         requestAnimationFrame(() => {
-          setRail(rail, toY, ms);
+          if (done) return;
+          setRail(S.rail, toY, ms);
           timer = setTimeout(finish, ms + 40);
         });
       }
 
+      // A new touch during a glide: stop the column where it is and hand it to
+      // the finger. Returns the offset now shown (px, > 0 = towards next).
+      function catchGlide() {
+        const S = slots();
+        const y = railY(S.rail);
+        const s = settle; s.cancel();
+        setRail(S.rail, y, 0);
+        if (!s.target) return -y;
+        // The glide was heading to a neighbour: make it current now (same picture).
+        shift(s.target, true);
+        const y2 = y + s.target * s.h;
+        setRail(S.rail, y2, 0);
+        return -y2;
+      }
+
       function onStart(e) {
         if (!e.touches || e.touches.length !== 1) { g = null; return; }
-        if (settle) settle.finish();          // a new swipe completes the previous settle at once
-        if (!eligible(e.target)) { g = null; return; }
-        if (hooks().isTransitioning()) { g = null; return; }   // another transition (left/right) is running
+        const ok = eligible(e.target);
+        let base = 0, caught = false;
+        if (settle) {
+          if (!ok) { g = null; return; }               // e.g. a tap on a button: let the glide end
+          base = catchGlide(); caught = true;
+        } else if (!ok || hooks().isTransitioning()) { g = null; return; }
         const t = e.touches[0];
-        const slot = el('v86SlotCurrent');
+        const S = slots();
         g = {
-          mode: 'pending', x0: t.clientX, y0: t.clientY,
-          scrollTop: slot.scrollTop, maxScroll: slot.scrollHeight - slot.clientHeight,
-          samples: [{ y: t.clientY, t: performance.now() }], dir: 0
+          mode: 'pending', caught, x0: t.clientX, y0: t.clientY, base, off: base,
+          scrollTop: S.cur.scrollTop, maxScroll: S.cur.scrollHeight - S.cur.clientHeight,
+          samples: [{ y: t.clientY, t: performance.now() }],
+          h: S.rail.getBoundingClientRect().height || window.innerHeight
         };
       }
 
@@ -2585,24 +2653,22 @@
         const dx = g.x0 - t.clientX, dy = g.y0 - t.clientY;   // dy > 0: finger goes up -> next
         if (g.mode === 'pending') {
           if (Math.abs(dx) < DECIDE_PX && Math.abs(dy) < DECIDE_PX) return;
-          if (Math.abs(dy) <= Math.abs(dx) * 1.1) { g.mode = 'none'; return; }   // horizontal: V196
-          // Let a scrollable slot (landscape, long content) scroll before changing project.
-          if (dy > 0 && g.scrollTop < g.maxScroll - 2) { g.mode = 'none'; return; }
-          if (dy < 0 && g.scrollTop > 2) { g.mode = 'none'; return; }
+          if (!g.caught) {
+            if (Math.abs(dy) <= Math.abs(dx) * 1.1) { g.mode = 'none'; return; }   // horizontal: V196
+            if (dy > 0 && g.scrollTop < g.maxScroll - 2) { g.mode = 'none'; return; }
+            if (dy < 0 && g.scrollTop > 2) { g.mode = 'none'; return; }
+            hooks().lock(true);
+          }
           g.mode = 'drag';
-          g.y0 = t.clientY;                                   // start following from here, no jump
-          g.h = el('v86Rail').getBoundingClientRect().height || window.innerHeight;
-          hooks().lock(true);
-          setRail(el('v86Rail'), 0, 0);
+          g.y0 = t.clientY;                                   // follow from here, no jump
+          const S = slots();
+          fill(S.below, 1); fill(S.above, -1);                // both neighbours ready
         }
         if (g.mode !== 'drag') return;
         if (e.cancelable) e.preventDefault();
-        const off = g.y0 - t.clientY;
-        const dir = off > 0 ? 1 : off < 0 ? -1 : g.dir;
-        if (dir && dir !== g.dir) prepare(dir);
-        const clamped = Math.max(-g.h, Math.min(g.h, off));
-        setRail(el('v86Rail'), -clamped, 0);
-        g.off = clamped;
+        const off = Math.max(-g.h, Math.min(g.h, g.base + (g.y0 - t.clientY)));
+        setRail(slots().rail, -off, 0);
+        g.off = off;
         const now = performance.now();
         g.samples.push({ y: t.clientY, t: now });
         while (g.samples.length > 2 && now - g.samples[0].t > 90) g.samples.shift();
@@ -2611,22 +2677,22 @@
       function onEnd() {
         if (!g) return;
         const gest = g; g = null;
-        if (gest.mode !== 'drag') return;
-        const off = gest.off || 0;
+        if (gest.mode !== 'drag' && !gest.caught) return;
+        const off = gest.off || 0, H = gest.h;
         const s = gest.samples, a = s[0], b = s[s.length - 1];
-        const v = (b.t - a.t) > 0 ? (a.y - b.y) / (b.t - a.t) : 0;   // > 0: moving up
-        const flick = Math.abs(v) > FLICK_SPEED && Math.sign(v) === gest.dir;
-        const reverseFlick = Math.abs(v) > FLICK_SPEED && Math.sign(v) === -gest.dir;
-        const commit = gest.dir && !reverseFlick && (Math.abs(off) > gest.h * COMMIT_RATIO || flick);
-        if (commit) {
-          const remaining = gest.h - Math.abs(off);
-          const ms = Math.round(Math.max(180, Math.min(420, remaining / Math.max(Math.abs(v), 1.4) + 120)));
-          const idx = gest.idx, created = gest.created;
-          animate(-gest.dir * gest.h, ms, () => finalize(idx, created));
+        const v = (gest.mode === 'drag' && b.t - a.t > 0) ? (a.y - b.y) / (b.t - a.t) : 0;   // > 0: moving up
+        const flickDir = Math.abs(v) > FLICK_SPEED ? Math.sign(v) : 0;
+        let target;
+        if (gest.caught) {
+          // Caught mid-glide: a flick goes one project further that way, otherwise the nearest.
+          target = flickDir ? flickDir : Math.round(off / H);
         } else {
-          const ms = Math.round(Math.max(160, Math.min(300, Math.abs(off) * 0.8 + 120)));
-          animate(0, ms, springBack);
+          const dir = Math.sign(off);
+          if (flickDir) target = flickDir === dir ? dir : 0;
+          else target = Math.abs(off) > H * COMMIT_RATIO ? dir : 0;
         }
+        target = Math.max(-1, Math.min(1, target));
+        glideTo(target, -off, H);
       }
 
       window.__rmiProdDrag = { handles: () => !!g && g.mode === 'drag' };
