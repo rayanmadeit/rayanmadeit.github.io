@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 222;</script>
+  <script>window.RMI_SITE_VERSION = 223;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -1769,7 +1769,7 @@
     </div>
   </footer>
 
-  <!-- RAYAN MADE IT — V222 Smartphone Touch & Gesture Engine -->
+  <!-- RAYAN MADE IT — V223 Smartphone Touch & Gesture Engine -->
   <script>
     (function() {
       'use strict';
@@ -2350,7 +2350,6 @@
         menu.className = 'rmi-mail-menu';
         menu.setAttribute('role', 'menu');
         menu.innerHTML =
-          '<span class="rmi-mail-address">' + ADDRESS + '</span>' +
           '<a class="rmi-mail-option rmi-mail-gmail" role="menuitem" href="' + GMAIL_WEB + '" target="_blank" rel="noopener">Gmail</a>' +
           '<a class="rmi-mail-option" role="menuitem" href="' + MAILTO + '">Mail app</a>' +
           '<button class="rmi-mail-option rmi-mail-copy" role="menuitem" type="button">Copy address</button>';
@@ -2473,8 +2472,11 @@
       const DECIDE_PX = 8;
       const COMMIT_RATIO = 0.18;
       const FLICK_SPEED = 0.35;                       // px per ms
-      const EASE = 'cubic-bezier(0.25, 1, 0.5, 1)';   // same soft ease-out as the V192 rail
-      const GLIDE_MIN = 450, GLIDE_MAX = 750;         // ms for one screen; scaled by distance
+      // V223: softer landing. Longer glide with a gentle ease-out (no hard stop),
+      // and a light cross-fade between the leaving and the arriving project.
+      const EASE = 'cubic-bezier(0.33, 1, 0.68, 1)';
+      const GLIDE_MIN = 700, GLIDE_MAX = 1000;        // ms for one screen; scaled by distance
+      const FADE_TO = 0.35;                           // opacity of a project fully off-centre
 
       let g = null;          // current gesture
       let settle = null;     // running glide { cancel(), target }
@@ -2506,7 +2508,29 @@
           rail.style.setProperty('transition-property', 'none', 'important');
         }
         rail.style.transform = 'translateY(' + y + 'px)';
+        fade(y, ms);
       };
+      // V223: each project is fully visible when centred and fades towards
+      // FADE_TO as it moves one screen away (follows the finger and the glide).
+      function fade(y, ms) {
+        const S = { cur: el('v86SlotCurrent'), below: el('v86SlotAdjacent'), above: el('rmiSlotAbove') };
+        const H = (el('v86Rail') && el('v86Rail').getBoundingClientRect().height) || window.innerHeight;
+        const p = Math.max(-1.5, Math.min(1.5, -y / H));          // > 0: moving towards the next project
+        const op = d => (1 - (1 - FADE_TO) * Math.min(1, Math.abs(d))).toFixed(3);
+        [[S.cur, p], [S.below, p - 1], [S.above, p + 1]].forEach(([slot, d]) => {
+          if (!slot) return;
+          slot.style.transition = ms ? 'opacity ' + ms + 'ms ' + EASE : 'none';
+          slot.style.opacity = op(d);
+        });
+      }
+      function clearFade() {
+        ['v86SlotCurrent', 'v86SlotAdjacent', 'rmiSlotAbove'].forEach(id => {
+          const s = el(id); if (!s) return;
+          s.style.transition = 'none';
+          s.style.removeProperty('opacity');
+          requestAnimationFrame(() => { if (!settle && !(g && g.mode === 'drag')) s.style.removeProperty('transition'); });
+        });
+      }
       const railY = rail => {
         const t = getComputedStyle(rail).transform;
         return (!t || t === 'none') ? 0 : new DOMMatrix(t).m42;
@@ -2588,6 +2612,7 @@
         const S = slots();
         empty(S.below); empty(S.above);
         releaseRail(S.rail);
+        clearFade();
         S.rail.getBoundingClientRect();
         hooks().lock(false);
       }
@@ -2597,7 +2622,7 @@
         const S = slots();
         const toY = -target * hgt;
         const dist = Math.min(1.5, Math.abs(toY - fromY) / hgt);
-        const ms = Math.round(Math.max(260, GLIDE_MIN + (GLIDE_MAX - GLIDE_MIN) * Math.min(1, dist)) * (dist > 1 ? 1.1 : 1));
+        const ms = Math.round(Math.max(420, GLIDE_MIN + (GLIDE_MAX - GLIDE_MIN) * Math.min(1, dist)) * (dist > 1 ? 1.1 : 1));
         let done = false, timer = null;
         const finish = () => {
           if (done) return;
@@ -2685,7 +2710,8 @@
         let target;
         if (gest.caught) {
           // Caught mid-glide: a flick goes one project further that way, otherwise the nearest.
-          target = flickDir ? flickDir : Math.round(off / H);
+          // A simple tap (no drag) lets the glide finish where it was going.
+          target = gest.mode !== 'drag' ? 0 : flickDir ? flickDir : Math.round(off / H);
         } else {
           const dir = Math.sign(off);
           if (flickDir) target = flickDir === dir ? dir : 0;
