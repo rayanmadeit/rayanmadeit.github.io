@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 216;</script>
+  <script>window.RMI_SITE_VERSION = 221;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -1497,17 +1497,21 @@
     }
   </style>
   <style>
-    /* V212: PRODUCTION CREDITS TRAILS FIX (desktop + phone).
-       While one project slides to the next, Chrome on Mac left copies of the
-       credits line (and slivers of the cover) behind the moving rail: the
-       scrolling credits are a moving layer clipped by a box that was not a
-       layer of its own, so parts of the screen were not repainted.
-       Giving the credits box its own layer and paint boundary fixes the
-       repaint. No visual change: translateZ(0) does not move anything. */
+    /* V217 (restored in V220 after the V218/V219 attempts, which kept the
+       incoming credits visible during the slide and still left traces):
+       PRODUCTION CREDITS TRAILS FIX (computer). V212's layer trick was not
+       enough: Chrome on Mac still left copies of the scrolling credits behind the
+       moving rail at random. The credits line is now hidden while one project
+       slides to the next (class added by the script at the end of the page, on
+       computers only) and fades back in once the new project is in place.
+       Nothing scrolls while the rail moves, so nothing can be left behind. */
     #production .v47-marquee {
-      transform: translateZ(0) !important;
-      contain: paint !important;
-      backface-visibility: hidden !important;
+      transition: opacity 0.35s ease;
+    }
+    /* V221: slower fade-out that follows the cover as it leaves (was 0.1s). */
+    #production.rmi-rail-moving .v47-marquee {
+      opacity: 0 !important;
+      transition: opacity 0.5s cubic-bezier(0.33, 0, 0.2, 1) !important;
     }
   </style>
   <style>
@@ -1765,7 +1769,7 @@
     </div>
   </footer>
 
-  <!-- RAYAN MADE IT — V216 Smartphone Touch & Gesture Engine -->
+  <!-- RAYAN MADE IT — V221 Smartphone Touch & Gesture Engine -->
   <script>
     (function() {
       'use strict';
@@ -1868,6 +1872,8 @@
         const prodSection = document.getElementById('production');
         if (!prodSection || !prodSection.classList.contains('active')) return;
         if (touchTarget && touchTarget.closest('.menu-toggle, #menuToggle, nav, .nav-link, .nav-links-wrapper, .v74-close-btn, .v74-spotify, .v74-ep-tracklist')) return;
+        // V217: vertical gestures are handled by the finger-drag (see below).
+        if (window.__rmiProdDrag && window.__rmiProdDrag.handles()) return;
         if (document.getElementById('navMenu')?.classList.contains('mobile-active')) return;
 
         const dx = touchStartX - e.touches[0].clientX;
@@ -2420,6 +2426,214 @@
         if (contact) new MutationObserver(() => { if (!contact.classList.contains('active')) close(); })
           .observe(contact, { attributes: true, attributeFilter: ['class'] });
       });
+    })();
+  </script>
+  <script>
+    /* V217: computers only. Marks #production while the project rail moves so the
+       credits line can be hidden during the slide (see the V217 style block). */
+    (function() {
+      const MOBILE_MQ = '(max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px)';
+      let safety = null;
+      const prod = () => document.getElementById('production');
+      const isRail = e => e.target && e.target.id === 'v86Rail' && e.propertyName === 'transform';
+      document.addEventListener('transitionrun', e => {
+        if (!isRail(e) || window.matchMedia(MOBILE_MQ).matches) return;
+        const p = prod(); if (!p) return;
+        p.classList.add('rmi-rail-moving');
+        clearTimeout(safety);
+        safety = setTimeout(() => p.classList.remove('rmi-rail-moving'), 1800);
+      });
+      const end = e => {
+        if (!isRail(e)) return;
+        const p = prod(); if (!p) return;
+        clearTimeout(safety);
+        // script.js swaps the projects right after the slide: show the new credits then.
+        safety = setTimeout(() => p.classList.remove('rmi-rail-moving'), 60);
+      };
+      document.addEventListener('transitionend', end);
+      document.addEventListener('transitioncancel', end);
+    })();
+  </script>
+  <script>
+    /* V217: FINGER-DRAG ON PRODUCTION (phones). The project column follows the
+       finger up and down like a feed: release past ~18% of the screen or with a
+       quick flick and it settles on the next/previous project in ~0.2-0.4s;
+       otherwise it springs back. A new swipe can start straight away (an
+       unfinished settle is completed instantly). Only when the player is closed;
+       with the player open the V195 fold + slide is kept. Left/right swipes keep
+       the V196 behaviour. Uses window.__rmiProductionHooks (script.js V217). */
+    (function() {
+      const MOBILE_MQ = '(max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px)';
+      const OPEN = ['state-open', 'state-opening', 'is-listening', 'is-panel-shown', 'state-closing'];
+      const EXCLUDE = '.menu-toggle, #menuToggle, nav, .nav-link, .nav-links-wrapper, .v74-close-btn, .v74-spotify, .v74-ep-tracklist, .rmi-fs-btn';
+      const DECIDE_PX = 8;
+      const COMMIT_RATIO = 0.18;
+      const FLICK_SPEED = 0.35;     // px per ms
+      const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+      let g = null;          // current gesture
+      let settle = null;     // running settle animation { finish() }
+
+      const hooks = () => window.__rmiProductionHooks;
+      const el = id => document.getElementById(id);
+
+      const setRail = (rail, y, ms) => {
+        if (ms) {
+          rail.style.setProperty('transition-property', 'transform', 'important');
+          rail.style.setProperty('transition-duration', ms + 'ms', 'important');
+          rail.style.setProperty('transition-timing-function', EASE, 'important');
+        } else {
+          rail.style.setProperty('transition-property', 'none', 'important');
+        }
+        rail.style.transform = 'translateY(' + y + 'px)';
+      };
+      const releaseRail = rail => {
+        ['transition-property', 'transition-duration', 'timing-function', 'transition-timing-function'].forEach(p => rail.style.removeProperty(p));
+        rail.style.transition = 'none';
+        rail.style.transform = 'translateY(0)';
+      };
+
+      function eligible(target) {
+        if (!window.matchMedia(MOBILE_MQ).matches) return false;
+        const h = hooks(); if (!h) return false;
+        const sec = el('production');
+        if (!sec || !sec.classList.contains('active')) return false;
+        if (el('navMenu')?.classList.contains('mobile-active')) return false;
+        if (target && target.closest && target.closest(EXCLUDE)) return false;
+        if (!el('v86Rail') || !el('v86SlotCurrent') || !el('v86SlotAdjacent')) return false;
+        const stage = document.querySelector('#v86SlotCurrent .v74-production-stage');
+        if (stage && OPEN.some(c => stage.classList.contains(c))) return false;
+        if (!h.isListeningClosed()) return false;
+        return true;
+      }
+
+      function prepare(dir) {
+        const h = hooks();
+        const total = h.total();
+        const idx = (h.getIndex() + dir + total) % total;
+        const adj = el('v86SlotAdjacent');
+        adj.innerHTML = h.html(idx);
+        adj.className = 'v86-project-slot v86-slot-adjacent ' + (dir > 0 ? 'place-below' : 'place-above');
+        adj.style.display = 'block';
+        g.dir = dir; g.idx = idx; g.created = performance.now();
+      }
+
+      function finalize(idx, created) {
+        const h = hooks();
+        const rail = el('v86Rail'), cur = el('v86SlotCurrent'), adj = el('v86SlotAdjacent');
+        // Move the already-rendered project (loaded cover, no flash) into the current slot.
+        cur.replaceChildren(...Array.from(adj.childNodes));
+        adj.style.display = 'none';
+        adj.innerHTML = '';
+        adj.className = 'v86-project-slot v86-slot-adjacent';
+        releaseRail(rail);
+        rail.getBoundingClientRect();
+        // Credits keep scrolling from where they were.
+        const track = cur.querySelector('.v47-marquee-track');
+        if (track) track.style.animationDelay = '-' + ((performance.now() - created) / 1000).toFixed(3) + 's';
+        cur.scrollTop = 0;
+        const counter = el('projectCounter');
+        if (counter) {
+          const total = h.total();
+          counter.textContent = String(idx + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
+        }
+        h.commit(idx);
+        h.lock(false);
+      }
+
+      function springBack() {
+        const rail = el('v86Rail'), adj = el('v86SlotAdjacent');
+        adj.style.display = 'none';
+        adj.innerHTML = '';
+        adj.className = 'v86-project-slot v86-slot-adjacent';
+        releaseRail(rail);
+        hooks().lock(false);
+      }
+
+      function animate(toY, ms, done) {
+        const rail = el('v86Rail');
+        let finished = false, timer = null;
+        const finish = () => {
+          if (finished) return;
+          finished = true; clearTimeout(timer); settle = null;
+          done();
+        };
+        settle = { finish };
+        requestAnimationFrame(() => {
+          setRail(rail, toY, ms);
+          timer = setTimeout(finish, ms + 40);
+        });
+      }
+
+      function onStart(e) {
+        if (!e.touches || e.touches.length !== 1) { g = null; return; }
+        if (settle) settle.finish();          // a new swipe completes the previous settle at once
+        if (!eligible(e.target)) { g = null; return; }
+        if (hooks().isTransitioning()) { g = null; return; }   // another transition (left/right) is running
+        const t = e.touches[0];
+        const slot = el('v86SlotCurrent');
+        g = {
+          mode: 'pending', x0: t.clientX, y0: t.clientY,
+          scrollTop: slot.scrollTop, maxScroll: slot.scrollHeight - slot.clientHeight,
+          samples: [{ y: t.clientY, t: performance.now() }], dir: 0
+        };
+      }
+
+      function onMove(e) {
+        if (!g || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = g.x0 - t.clientX, dy = g.y0 - t.clientY;   // dy > 0: finger goes up -> next
+        if (g.mode === 'pending') {
+          if (Math.abs(dx) < DECIDE_PX && Math.abs(dy) < DECIDE_PX) return;
+          if (Math.abs(dy) <= Math.abs(dx) * 1.1) { g.mode = 'none'; return; }   // horizontal: V196
+          // Let a scrollable slot (landscape, long content) scroll before changing project.
+          if (dy > 0 && g.scrollTop < g.maxScroll - 2) { g.mode = 'none'; return; }
+          if (dy < 0 && g.scrollTop > 2) { g.mode = 'none'; return; }
+          g.mode = 'drag';
+          g.y0 = t.clientY;                                   // start following from here, no jump
+          g.h = el('v86Rail').getBoundingClientRect().height || window.innerHeight;
+          hooks().lock(true);
+          setRail(el('v86Rail'), 0, 0);
+        }
+        if (g.mode !== 'drag') return;
+        if (e.cancelable) e.preventDefault();
+        const off = g.y0 - t.clientY;
+        const dir = off > 0 ? 1 : off < 0 ? -1 : g.dir;
+        if (dir && dir !== g.dir) prepare(dir);
+        const clamped = Math.max(-g.h, Math.min(g.h, off));
+        setRail(el('v86Rail'), -clamped, 0);
+        g.off = clamped;
+        const now = performance.now();
+        g.samples.push({ y: t.clientY, t: now });
+        while (g.samples.length > 2 && now - g.samples[0].t > 90) g.samples.shift();
+      }
+
+      function onEnd() {
+        if (!g) return;
+        const gest = g; g = null;
+        if (gest.mode !== 'drag') return;
+        const off = gest.off || 0;
+        const s = gest.samples, a = s[0], b = s[s.length - 1];
+        const v = (b.t - a.t) > 0 ? (a.y - b.y) / (b.t - a.t) : 0;   // > 0: moving up
+        const flick = Math.abs(v) > FLICK_SPEED && Math.sign(v) === gest.dir;
+        const reverseFlick = Math.abs(v) > FLICK_SPEED && Math.sign(v) === -gest.dir;
+        const commit = gest.dir && !reverseFlick && (Math.abs(off) > gest.h * COMMIT_RATIO || flick);
+        if (commit) {
+          const remaining = gest.h - Math.abs(off);
+          const ms = Math.round(Math.max(180, Math.min(420, remaining / Math.max(Math.abs(v), 1.4) + 120)));
+          const idx = gest.idx, created = gest.created;
+          animate(-gest.dir * gest.h, ms, () => finalize(idx, created));
+        } else {
+          const ms = Math.round(Math.max(160, Math.min(300, Math.abs(off) * 0.8 + 120)));
+          animate(0, ms, springBack);
+        }
+      }
+
+      window.__rmiProdDrag = { handles: () => !!g && g.mode === 'drag' };
+      document.addEventListener('touchstart', onStart, { passive: true, capture: true });
+      document.addEventListener('touchmove', onMove, { passive: false, capture: true });
+      document.addEventListener('touchend', onEnd, { passive: true, capture: true });
+      document.addEventListener('touchcancel', onEnd, { passive: true, capture: true });
     })();
   </script>
 </body>

@@ -3582,6 +3582,23 @@ document.addEventListener('DOMContentLoaded', () => {
     goToProductionProject(activeProdIndex - 1);
   };
 
+  // V217: hooks for the smartphone finger-drag in the index_rayanmadeit_V### file
+  // (the Production rail follows the finger). Read-only helpers plus the two
+  // state updates the drag needs; nothing here runs unless the phone script calls it.
+  window.__rmiProductionHooks = {
+    getIndex: () => activeProdIndex,
+    total: () => productionProjects.length,
+    isTransitioning: () => isTransitioning,
+    isListeningClosed: () => productionListeningStateV74 === 'closed',
+    html: (i) => getProductionProjectHTML_V74(i),
+    lock: (v) => { isTransitioning = !!v; },
+    commit: (i) => {
+      activeProdIndex = i;
+      productionListeningStateV74 = 'closed';
+      productionOpenProjectIndex = -1;
+    }
+  };
+
   function animateProductionTransition(prevIdx, nextIdx) {
     const view = document.getElementById('productionEditorialView');
     if (!view) {
