@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 226;</script>
+  <script>window.RMI_SITE_VERSION = 227;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -1618,6 +1618,57 @@
       pointer-events: none !important;
     }
   </style>
+  <style>
+    /* V227: SELECTED CLIENTS. Desktop homepage: two muted lines bottom-left,
+       clear of the centered dots, following the immersive auto-hide. Mobile:
+       the homepage bottom is already busy (caption + dots), so the list only
+       appears on the Contact page, above the services line (desktop too). */
+    .home-clients, .contact-clients {
+      font-family: 'Neue Montreal', sans-serif;
+      font-weight: 400;
+      text-transform: uppercase;
+      color: rgba(245, 244, 240, 0.42);
+      pointer-events: none;
+    }
+    .home-clients .rmi-clients-label, .home-clients .rmi-clients-names,
+    .contact-clients .rmi-clients-label, .contact-clients .rmi-clients-names { display: block; }
+    .home-clients .rmi-clients-label, .contact-clients .rmi-clients-label { opacity: 0.6; margin-bottom: 6px; }
+    #home .home-clients {
+      position: absolute;
+      left: 32px;
+      bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+      z-index: 16;
+      font-size: 9px;
+      line-height: 1;
+      letter-spacing: 0.12em;
+      white-space: nowrap;
+      transition: opacity 0.3s ease;
+    }
+    body:not(.home-active) #home .home-clients,
+    body.home-active.hide-ui-active #home .home-clients { opacity: 0; }
+    #contact .contact-clients {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 110px;
+      width: 90vw;
+      text-align: center;
+      font-size: 10px;
+      line-height: 1.6;
+      letter-spacing: 0.14em;
+    }
+    @media (max-width: 1100px) { #home .home-clients { display: none; } }
+    @media (max-width: 767px) {
+      #contact .contact-clients {
+        bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+        width: 86vw;
+        max-width: 320px;
+        font-size: 8px;
+        letter-spacing: 0.12em;
+        opacity: 0.85;
+      }
+    }
+  </style>
 </head>
 <body class="home-active theme-dark-interface"> <!-- Toggle home-active class to hide footer dynamically, default to dark interface -->
 
@@ -1687,6 +1738,9 @@
           <!-- Dynamically populated by JS -->
         </div>
       </div>
+
+      <!-- V227: selected clients, muted line at the bottom of the homepage -->
+      <div class="home-clients" id="homeClients" aria-label="Selected clients"><span class="rmi-clients-label">Selected clients</span><span class="rmi-clients-names">CIN&Eacute;+ OCS &middot; THE JOKERS LAB &middot; MADE IN SOMEWHERE &middot; ALMAA FILMS &middot; GRAND MUSIQUE MANAGEMENT</span></div>
     </section>
 
     <!-- Production Section -->
@@ -1775,9 +1829,12 @@
         </a>
       </div>
 
+      <!-- V227: selected clients, above the services line -->
+      <div class="contact-clients" aria-label="Selected clients"><span class="rmi-clients-label">Selected clients</span><span class="rmi-clients-names">CIN&Eacute;+ OCS &middot; THE JOKERS LAB &middot; MADE IN SOMEWHERE &middot; ALMAA FILMS &middot; GRAND MUSIQUE MANAGEMENT</span></div>
+
       <!-- Muted Bottom Services Banner -->
       <div class="contact-bottom-text">
-        ORIGINAL MUSIC, SOUND DESIGN, FILM SCORING, VISUAL PROJECTS, DOCUMENTARIES, SHORT FILMS, LIVE EXPERIENCES
+        ORIGINAL MUSIC AND SOUND DESIGN FOR COMMERCIALS, DOCUMENTARIES, SHORT FILMS AND BRANDS. PRODUCTION FOR ARTISTS. BASED IN PARIS, WORKING WORLDWIDE.
       </div>
     </section>
 
@@ -1800,7 +1857,7 @@
     </div>
   </footer>
 
-  <!-- RAYAN MADE IT — V226 Smartphone Touch & Gesture Engine -->
+  <!-- RAYAN MADE IT — V227 Smartphone Touch & Gesture Engine -->
   <script>
     (function() {
       'use strict';
@@ -1886,6 +1943,8 @@
         // V201: SOUND TO IMAGE gets the same reactive 4-direction swipe.
         const stiSec = document.getElementById('soundToImage');
         if (stiSec && stiSec.classList.contains('active')) {
+          // V227: vertical gestures are handled by the Sound to Image finger-drag.
+          if (window.__rmiStiDrag && window.__rmiStiDrag.handles()) return;
           if (touchTarget && touchTarget.closest('header, nav, .menu-toggle, #menuToggle, .nav-links-wrapper, .sti-v162-progress-hit, .sti-v148-link, .sti-v149-dots')) return;
           if (document.getElementById('navMenu')?.classList.contains('mobile-active')) return;
           const sdx = touchStartX - e.touches[0].clientX;
@@ -2753,6 +2812,145 @@
       }
 
       window.__rmiProdDrag = { handles: () => !!g && g.mode === 'drag' };
+      document.addEventListener('touchstart', onStart, { passive: true, capture: true });
+      document.addEventListener('touchmove', onMove, { passive: false, capture: true });
+      document.addEventListener('touchend', onEnd, { passive: true, capture: true });
+      document.addEventListener('touchcancel', onEnd, { passive: true, capture: true });
+    })();
+
+    /* V227: FINGER-DRAG ON SOUND TO IMAGE (phones), the same feel as Production
+       (V217/V223): the project follows the finger up and down like a feed, both
+       neighbours are ready above and below, and on release it glides (soft
+       ease-out, light cross-fade) to the next/previous project past ~18% of the
+       screen or with a flick, otherwise back. Left/right swipes keep V201.
+       Uses window.__rmiStiHooks (script.js V227). */
+    (function() {
+      const MOBILE_MQ = '(max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px)';
+      const EXCLUDE = 'header, nav, .menu-toggle, #menuToggle, .nav-links-wrapper, .sti-v162-progress-hit, .sti-v148-link, .sti-v149-dots, .rmi-fs-btn';
+      const DECIDE_PX = 8, COMMIT_RATIO = 0.18, FLICK_SPEED = 0.35;
+      const EASE = 'cubic-bezier(0.33, 1, 0.68, 1)';
+      const GLIDE_MIN = 700, GLIDE_MAX = 1000, FADE_TO = 0.35;
+      let g = null, gliding = false, nodes = null;
+      const hooks = () => window.__rmiStiHooks;
+      const box = () => document.getElementById('stiProjectContainer');
+      const idxAt = dir => { const h = hooks(), n = h.total(); return (h.getIndex() + dir + n) % n; };
+
+      function eligible(target) {
+        if (!window.matchMedia(MOBILE_MQ).matches) return false;
+        const h = hooks(); if (!h || h.isTransitioning()) return false;
+        const sec = document.getElementById('soundToImage');
+        if (!sec || !sec.classList.contains('active')) return false;
+        if (document.getElementById('navMenu')?.classList.contains('mobile-active')) return false;
+        if (target && target.closest && target.closest(EXCLUDE)) return false;
+        return !!(box() && box().querySelector('.sti-v151-project'));
+      }
+      function make(dir) {
+        const t = document.createElement('div');
+        t.innerHTML = hooks().html(idxAt(dir));
+        const n = t.querySelector('.sti-v151-project');
+        if (!n) return null;
+        n.style.pointerEvents = 'none';
+        n.dataset.rmiIdx = String(idxAt(dir));
+        box().appendChild(n);
+        hooks().wire(n, Number(n.dataset.rmiIdx));     // as in the V224 slide (reveals the media)
+        return n;
+      }
+      function place(off, ms) {
+        const H = g ? g.h : nodes.h;
+        const op = d => (1 - (1 - FADE_TO) * Math.min(1, Math.abs(d))).toFixed(3);
+        const p = off / H;
+        [[nodes.cur, 0], [nodes.below, 1], [nodes.above, -1]].forEach(([n, k]) => {
+          if (!n) return;
+          n.style.transition = ms ? `transform ${ms}ms ${EASE}, opacity ${ms}ms ${EASE}` : 'none';
+          n.style.transform = `translate3d(0, ${k * H - off}px, 0)`;
+          n.style.opacity = op(p - k);
+        });
+      }
+      function cleanup(n) {
+        if (!n) return;
+        n.style.removeProperty('transition'); n.style.removeProperty('transform');
+        n.style.removeProperty('opacity'); n.style.removeProperty('pointer-events');
+      }
+      function drop(n) {
+        if (!n) return;
+        const v = n.querySelector('.sti-v148-video');
+        if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} }
+        n.remove();
+      }
+      function finish(target) {
+        const h = hooks();
+        if (target) {
+          const keep = target > 0 ? nodes.below : nodes.above;
+          const other = target > 0 ? nodes.above : nodes.below;
+          drop(nodes.cur); drop(other);
+          cleanup(keep);
+          keep.setAttribute('data-playback-state', 'IDLE');
+          h.commit(Number(keep.dataset.rmiIdx));
+        } else {
+          drop(nodes.below); drop(nodes.above);
+          cleanup(nodes.cur);
+        }
+        nodes = null; gliding = false;
+        h.lock(false);
+      }
+      function glideTo(target, off, H) {
+        const toOff = target * H;
+        const dist = Math.min(1.5, Math.abs(toOff - off) / H);
+        const ms = Math.round(Math.max(420, GLIDE_MIN + (GLIDE_MAX - GLIDE_MIN) * Math.min(1, dist)));
+        gliding = true;
+        if (target) {
+          const v = nodes.cur.querySelector('.sti-v148-video');
+          if (v) { try { v.pause(); } catch (e) {} }
+        }
+        requestAnimationFrame(() => { place(toOff, ms); setTimeout(() => finish(target), ms + 40); });
+      }
+
+      function onStart(e) {
+        if (!e.touches || e.touches.length !== 1 || gliding) { g = null; return; }
+        if (!eligible(e.target)) { g = null; return; }
+        const t = e.touches[0];
+        g = { mode: 'pending', x0: t.clientX, y0: t.clientY, off: 0,
+              samples: [{ y: t.clientY, t: performance.now() }],
+              h: box().getBoundingClientRect().height || window.innerHeight };
+      }
+      function onMove(e) {
+        if (!g || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = g.x0 - t.clientX, dy = g.y0 - t.clientY;
+        if (g.mode === 'pending') {
+          if (Math.abs(dx) < DECIDE_PX && Math.abs(dy) < DECIDE_PX) return;
+          if (Math.abs(dy) <= Math.abs(dx) * 1.1) { g.mode = 'none'; return; }   // horizontal: V201
+          if (hooks().isTransitioning()) { g = null; return; }
+          hooks().lock(true);
+          g.mode = 'drag';
+          g.y0 = t.clientY;
+          nodes = { cur: box().querySelector('.sti-v151-project'), h: g.h };
+          nodes.below = make(1); nodes.above = make(-1);
+          place(0, 0);
+        }
+        if (g.mode !== 'drag') return;
+        if (e.cancelable) e.preventDefault();
+        const off = Math.max(-g.h, Math.min(g.h, g.y0 - t.clientY));
+        place(off, 0);
+        g.off = off;
+        const now = performance.now();
+        g.samples.push({ y: t.clientY, t: now });
+        while (g.samples.length > 2 && now - g.samples[0].t > 90) g.samples.shift();
+      }
+      function onEnd() {
+        if (!g) return;
+        const gest = g; g = null;
+        if (gest.mode !== 'drag') return;
+        const off = gest.off || 0, H = gest.h;
+        const s = gest.samples, a = s[0], b = s[s.length - 1];
+        const v = (b.t - a.t > 0) ? (a.y - b.y) / (b.t - a.t) : 0;
+        const flickDir = Math.abs(v) > FLICK_SPEED ? Math.sign(v) : 0;
+        const dir = Math.sign(off);
+        let target = flickDir ? (flickDir === dir ? dir : 0) : (Math.abs(off) > H * COMMIT_RATIO ? dir : 0);
+        glideTo(target, off, H);
+      }
+
+      window.__rmiStiDrag = { handles: () => !!g && g.mode === 'drag' };
       document.addEventListener('touchstart', onStart, { passive: true, capture: true });
       document.addEventListener('touchmove', onMove, { passive: false, capture: true });
       document.addEventListener('touchend', onEnd, { passive: true, capture: true });

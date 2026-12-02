@@ -725,7 +725,8 @@ document.addEventListener('DOMContentLoaded', () => {
       title: "VELIB'BLEU",
       artist: "Sean",
       year: 2026,
-      role: "Composition / Lyrics & Arrangement",
+      // V227: composition and music production (réalisation)
+      role: mainVersion >= 227 ? "Composition, Lyrics & Production" : "Composition / Lyrics & Arrangement",
       mixing: "Clément Poisson",
       mastering: "Mathieu Bameulle",
       cover: "assets/projects/production/velib-bleu/cover.jpg",
@@ -740,7 +741,7 @@ document.addEventListener('DOMContentLoaded', () => {
       preserveCase: true, // displayed in lowercase, as written (no uppercase transform)
       artist: "Sean",
       year: 2026,
-      role: "Composition",
+      role: mainVersion >= 227 ? "Composition & Production" : "Composition", // V227
       mixing: "Clément Poisson",
       mastering: "Mathieu Bameulle",
       cover: "https://i.scdn.co/image/ab67616d0000b273f806818b0a8dcb297d1b0860",
@@ -1975,7 +1976,7 @@ document.addEventListener('DOMContentLoaded', () => {
       type: "video",
       category: "sound-to-image",
       displayMeta: "SOUND TO IMAGE / VIDEO",
-      thumbnail: "miniatures/moran_the_dream_i_never_had.png",
+      thumbnail: (mainVersion >= 227 && !window.matchMedia("(max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px)").matches) ? "miniatures/moran_the_dream_i_never_had_hd.jpg" : "miniatures/moran_the_dream_i_never_had.png", // V227: 625 KB JPG on computers instead of a 11 MB PNG (smoother slides)
       video: "video/web/moran_the_dream_i_never_had.mp4"
     },
     {
@@ -2092,7 +2093,8 @@ document.addEventListener('DOMContentLoaded', () => {
       title: "PARK CHAN-WOOK, L’ART DE LA VENGEANCE",
       type: "video",
       category: "sound-to-image",
-      homeCredit: "MUSIC BY RAYAN MADE IT",
+      // V227: compositions (several tracks), not the whole score
+      homeCredit: mainVersion >= 227 ? "COMPOSITIONS BY RAYAN MADE IT" : "MUSIC BY RAYAN MADE IT",
       director: "A documentary directed by Pierre-Paul Puljiz",
       displayMeta: "SOUND TO IMAGE / VIDEO",
       // V225: sharper poster (re-extracted from the original video, 2560px)
@@ -2141,7 +2143,7 @@ document.addEventListener('DOMContentLoaded', () => {
       id: "park-chan-wook",
       title: "PARK CHAN-WOOK, L’ART DE LA VENGEANCE",
       year: "2026",
-      credit: "MUSIC BY RAYAN MADE IT",
+      credit: mainVersion >= 227 ? "COMPOSITIONS BY RAYAN MADE IT" : "MUSIC BY RAYAN MADE IT",
       director: "A DOCUMENTARY DIRECTED BY PIERRE-PAUL PULJIZ",
       production: "PRODUCED BY CANAL+",
       availability: "AVAILABLE EXCLUSIVELY ON CINÉ+ OCS",
@@ -2161,7 +2163,7 @@ document.addEventListener('DOMContentLoaded', () => {
       availability: null,
       externalUrl: null,
       externalLabel: null,
-      thumbnail: "miniatures/moran_the_dream_i_never_had.png",
+      thumbnail: (mainVersion >= 227 && !window.matchMedia("(max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px)").matches) ? "miniatures/moran_the_dream_i_never_had_hd.jpg" : "miniatures/moran_the_dream_i_never_had.png", // V227: 625 KB JPG on computers instead of a 11 MB PNG (smoother slides)
       video: "video/web/moran_the_dream_i_never_had.mp4",
       opticalOffsetX: 0
     }
@@ -17610,6 +17612,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     newProj.style.transition = 'none';
     newProj.style.transform = `translateY(${dir * 100}%)`;
+    // V227: the incoming video only starts loading once the glide is over, and both
+    // projects are on their own GPU layer, so the slide does not stutter on computers.
+    const newVid = mainVersion >= 227 ? newProj.querySelector('.sti-v148-video') : null;
+    if (newVid) newVid.setAttribute('preload', 'none');
+    if (mainVersion >= 227) { newProj.style.willChange = 'transform'; if (oldProj) oldProj.style.willChange = 'transform'; }
     container.appendChild(newProj);
     wireStiV151Events(newProj, newIndex);
     if (oldProj) { oldProj.style.transition = 'none'; oldProj.style.transform = 'translateY(0)'; }
@@ -17634,6 +17641,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       newProj.style.removeProperty('transition');
       newProj.style.removeProperty('transform');
+      if (mainVersion >= 227) {
+        newProj.style.removeProperty('will-change');
+        if (newVid) newVid.setAttribute('preload', 'metadata');
+      }
       isStiV151Transitioning = false;
     }, ms + 30);
   }
@@ -17641,6 +17652,36 @@ document.addEventListener('DOMContentLoaded', () => {
   function initStiV151() {
     window.showStiProjectV151 = showStiProjectV151;
     window.toggleStiPlaybackV151 = toggleStiPlaybackV151;
+
+    // V227: decode every Sound to Image poster in advance (no decoding hitch when a
+    // project slides in for the first time).
+    if (mainVersion >= 227) {
+      soundToImageAudiovisualProjects.forEach(pj => {
+        if (!pj.thumbnail) return;
+        const im = new Image();
+        im.src = window.__rmiMobileMediaRewrite ? window.__rmiMobileMediaRewrite(pj.thumbnail) : pj.thumbnail;
+        if (im.decode) im.decode().catch(() => {});
+      });
+    }
+
+    // V227: hooks for the Sound to Image finger-drag on phones (index file V227),
+    // the same feed-like drag as Production.
+    if (mainVersion >= 227) {
+      window.__rmiStiHooks = {
+        total: () => soundToImageAudiovisualProjects.length,
+        getIndex: () => currentStiV151Index,
+        isTransitioning: () => isStiV151Transitioning,
+        lock: (v) => { isStiV151Transitioning = !!v; },
+        html: (idx) => renderStiProjectV151(idx),
+        wire: (el, idx) => wireStiV151Events(el, idx),
+        commit: (idx) => {
+          currentStiV151Index = idx;
+          const c = document.getElementById('stiCounter');
+          if (c) c.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(soundToImageAudiovisualProjects.length).padStart(2, '0')}`;
+          document.querySelectorAll('#stiStage .sti-v149-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
+        }
+      };
+    }
 
     const stage = document.getElementById('stiStage');
     if (!stage) return;
@@ -17699,6 +17740,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const stiWheelV224 = rmiCreateWheelGesture(30);
       stiSection.addEventListener('wheel', (e) => {
         if (!stiSection.classList.contains('active')) return;
+        if (mainVersion >= 227 && e.cancelable && !e.target.closest('.sti-v162-progress-hit')) e.preventDefault();
         if (mainVersion >= 224) {
           // V224: one project per trackpad swipe, inertia ignored (see rmiCreateWheelGesture).
           // V225: sideways trackpad swipes work too (the dominant axis is used).
@@ -17718,7 +17760,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const targetIdx = (currentStiV151Index + dir + soundToImageAudiovisualProjects.length) % soundToImageAudiovisualProjects.length;
         showStiProjectV151(targetIdx);
         setTimeout(() => { stiLockout = false; }, 600);
-      }, { passive: true });
+      }, { passive: mainVersion < 227 });
 
       let touchStartY = 0;
       stiSection.addEventListener('touchstart', (e) => {
