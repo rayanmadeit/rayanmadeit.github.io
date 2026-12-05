@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 227;</script>
+  <script>window.RMI_SITE_VERSION = 232;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -1669,6 +1669,208 @@
       }
     }
   </style>
+  <style>
+    /* V228: LOGO REVEAL. Each word of "Rayan Made It" rises from an invisible
+       line (masked), one after the other, when the site loads and each time
+       the homepage comes back. Computer and phone. The mask keeps the logo's
+       size and place: nothing around it moves. */
+    #logoLink .rmi-logo-w {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: bottom;
+      padding-bottom: 0.14em;
+      margin-bottom: -0.14em;
+    }
+    #logoLink .rmi-logo-w {
+      position: relative;
+    }
+    #logoLink .rmi-logo-w > span {
+      display: inline-block;
+      will-change: transform;
+    }
+    /* V230: HOVER ROLL (mouse only). Each word slides up out of its mask while
+       its copy rises from below, one word after the other: the logo is never
+       empty. Not used on phones (no hover). */
+    #logoLink .rmi-logo-w > .rmi-logo-copy {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translateY(110%);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      #logoLink .rmi-logo-w > span {
+        transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #logoLink .rmi-logo-w:nth-child(2) > span { transition-delay: 0.06s; }
+      #logoLink .rmi-logo-w:nth-child(3) > span { transition-delay: 0.12s; }
+      #logoLink:hover .rmi-logo-w > .rmi-logo-main { transform: translateY(-110%); }
+      #logoLink:hover .rmi-logo-w > .rmi-logo-copy { transform: translateY(0); }
+    }
+  </style>
+  <style>
+    /* V231: DOTS ON HOVER (computer, Home and Sound to Image). Magnifier: the
+       dot under the mouse grows, its neighbours a little less; the project's
+       name appears above it. Each dot also gets a larger invisible click area.
+       Sizes are set by the script at the end of the page. */
+    @media (hover: hover) and (pointer: fine) {
+      .home-dots-track .home-dot,
+      #stiDots .sti-v149-dot {
+        position: relative !important;
+        transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease !important;
+      }
+      .home-dots-track .home-dot::before,
+      #stiDots .sti-v149-dot::before {
+        content: "";
+        position: absolute;
+        inset: -11px -6px;
+      }
+    }
+    .rmi-dot-tip {
+      position: fixed;
+      z-index: 2000;
+      pointer-events: none;
+      white-space: nowrap;
+      font-family: "Neue Montreal", Arial, sans-serif;
+      font-size: 10px;
+      font-weight: 400;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(245, 244, 240, 0.85);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .rmi-dot-tip.is-on {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .rmi-dot-tip.keep-case {
+      text-transform: none;
+    }
+  </style>
+  <style>
+    /* V232: PHONE MENU, "EDITORIAL CURTAIN". The dark page drops down from
+       the top like the Production rail, then the four sections rise one after
+       the other from an invisible line, in the logo's type and size family,
+       numbered 01 to 04. The page you are on stays bright, the others dimmed.
+       E-mail and Instagram sit at the bottom. The icon is two thin lines that
+       cross into an X (the old 3 lines formed a ">"). Phones only. */
+    @media (max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px) {
+      html body #menuToggle.menu-toggle span {
+        width: 22px !important;
+        height: 1px !important;
+        margin: 3.5px 0 !important;
+        opacity: 1 !important;
+        transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) !important;
+      }
+      html body #menuToggle.menu-toggle span:nth-child(3) { display: none !important; }
+      html body #menuToggle.menu-toggle.open span:nth-child(1) { transform: translateY(4px) rotate(45deg) !important; }
+      html body #menuToggle.menu-toggle.open span:nth-child(2) { transform: translateY(-4px) rotate(-45deg) !important; opacity: 1 !important; }
+
+      html body #navMenu.nav-links-wrapper {
+        background-color: #111110 !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        justify-content: flex-start !important;
+        align-items: stretch !important;
+        opacity: 1 !important;
+        visibility: hidden !important;
+        transform: translateY(-100%) !important;
+        transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.7s !important;
+      }
+      html body #navMenu.nav-links-wrapper.mobile-active {
+        visibility: visible !important;
+        transform: translateY(0) !important;
+        transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s !important;
+      }
+      html body #navMenu .nav-links {
+        align-items: flex-start !important;
+        justify-content: flex-start !important;
+        gap: 2px !important;
+        padding: calc(var(--header-height, 60px) + 12vh) 20px 0 20px !important;
+        counter-reset: rmi-nav;
+      }
+      html body #navMenu .nav-item {
+        display: flex !important;
+        align-items: baseline !important;
+        gap: 10px !important;
+        text-align: left !important;
+        counter-increment: rmi-nav;
+      }
+      html body #navMenu .nav-item::before {
+        content: counter(rmi-nav, decimal-leading-zero);
+        flex: 0 0 18px;
+        font-family: "Neue Montreal", Arial, sans-serif;
+        font-size: 9px;
+        letter-spacing: 0.12em;
+        color: rgba(245, 244, 240, 0.45);
+        opacity: 0;
+        transition: opacity 0.3s ease;
+      }
+      html body #navMenu.mobile-active .nav-item::before {
+        opacity: 1;
+        transition: opacity 0.5s ease 0.45s;
+      }
+      html body #navMenu .nav-link {
+        display: block !important;
+        min-height: 0 !important;
+        padding: 0 0 0.1em 0 !important;
+        overflow: hidden !important;
+        font-family: "Neue Montreal", "Helvetica Neue", Arial, sans-serif !important;
+        font-size: clamp(34px, 11vw, 48px) !important;
+        line-height: 1.08 !important;
+        letter-spacing: -0.035em !important;
+        text-transform: none !important;
+        text-align: left !important;
+        color: #F5F4F0 !important;
+        transform: none !important;
+      }
+      html body #navMenu .nav-links:has(.nav-link.active) .nav-link:not(.active) {
+        color: rgba(245, 244, 240, 0.42) !important;
+      }
+      html body #navMenu .nav-link .rmi-nav-txt {
+        display: inline-block;
+        transform: translateY(110%);
+        transition: transform 0.3s ease;
+      }
+      html body #navMenu.mobile-active .nav-link .rmi-nav-txt {
+        transform: translateY(0);
+        transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      html body #navMenu.mobile-active .nav-item:nth-child(1) .rmi-nav-txt { transition-delay: 0.28s; }
+      html body #navMenu.mobile-active .nav-item:nth-child(2) .rmi-nav-txt { transition-delay: 0.35s; }
+      html body #navMenu.mobile-active .nav-item:nth-child(3) .rmi-nav-txt { transition-delay: 0.42s; }
+      html body #navMenu.mobile-active .nav-item:nth-child(4) .rmi-nav-txt { transition-delay: 0.49s; }
+
+      html body #navMenu .rmi-nav-foot {
+        position: absolute;
+        left: 20px;
+        right: 20px;
+        bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        justify-content: space-between;
+        font-family: "Neue Montreal", Arial, sans-serif;
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        opacity: 0;
+        transition: opacity 0.25s ease;
+      }
+      html body #navMenu.mobile-active .rmi-nav-foot {
+        opacity: 1;
+        transition: opacity 0.5s ease 0.6s;
+      }
+      html body #navMenu .rmi-nav-foot a {
+        color: rgba(245, 244, 240, 0.55);
+        text-decoration: none;
+        padding: 8px 0;
+      }
+    }
+    /* Computers: the footer of the phone menu is never shown. */
+    @media (min-width: 768px) and (hover: hover), (min-width: 768px) and (min-height: 501px) {
+      #navMenu .rmi-nav-foot { display: none !important; }
+    }
+  </style>
 </head>
 <body class="home-active theme-dark-interface"> <!-- Toggle home-active class to hide footer dynamically, default to dark interface -->
 
@@ -1857,7 +2059,7 @@
     </div>
   </footer>
 
-  <!-- RAYAN MADE IT — V227 Smartphone Touch & Gesture Engine -->
+  <!-- RAYAN MADE IT — V232 Smartphone Touch & Gesture Engine -->
   <script>
     (function() {
       'use strict';
@@ -2974,6 +3176,157 @@
       window.addEventListener('resize', place);
       window.matchMedia(MOBILE_MQ).addEventListener('change', place);
     })();
+  </script>
+  <script>
+    /* V228: LOGO REVEAL (see the V228 style block). */
+    (function() {
+      const DURATION = 900, STAGGER = 110, DELAY = 120;
+      const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+      let inner = [];
+      function build() {
+        const logo = document.getElementById('logoLink');
+        if (!logo || logo.querySelector('.rmi-logo-w')) return;
+        const words = logo.textContent.trim().split(/\s+/);
+        logo.textContent = '';
+        words.forEach((w, i) => {
+          const mask = document.createElement('span');
+          mask.className = 'rmi-logo-w';
+          const span = document.createElement('span');
+          span.className = 'rmi-logo-main';
+          span.textContent = w;
+          mask.appendChild(span);
+          const copy = document.createElement('span');   // V230: hover roll
+          copy.className = 'rmi-logo-copy';
+          copy.setAttribute('aria-hidden', 'true');
+          copy.textContent = w;
+          mask.appendChild(copy);
+          logo.appendChild(mask);
+          if (i < words.length - 1) logo.appendChild(document.createTextNode(' '));
+          inner.push(span);
+        });
+        logo.setAttribute('aria-label', words.join(' '));
+      }
+      function play() {
+        if (!inner.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        inner.forEach((span, i) => {
+          span.getAnimations().forEach(a => a.cancel());
+          const anim = span.animate(
+            [{ transform: 'translateY(110%)' }, { transform: 'translateY(0)' }],
+            { duration: DURATION, delay: DELAY + i * STAGGER, easing: EASE, fill: 'both' }
+          );
+          // V230: hand the word back to CSS once it has arrived, so the hover roll can move it.
+          anim.onfinish = () => anim.cancel();
+        });
+      }
+      document.addEventListener('DOMContentLoaded', () => {
+        build();
+        play();
+        // Each return to the homepage replays it.
+        let wasHome = document.body.classList.contains('home-active');
+        new MutationObserver(() => {
+          const isHome = document.body.classList.contains('home-active');
+          if (isHome && !wasHome) play();
+          wasHome = isHome;
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      });
+    })();
+  </script>
+  <script>
+    /* V231: DOTS ON HOVER (see the V231 style block). Computer only. */
+    (function() {
+      if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+      // Sound to Image titles, in the order of its dots (script.js dataset).
+      const STI_TITLES = ['Park Chan-wook, l\u2019art de la vengeance', 'The Dream I Never Had'];
+      const SCALES = [2.1, 1.5, 1.15];            // hovered dot, 1 away, 2 away
+      const tip = document.createElement('div');
+      tip.className = 'rmi-dot-tip';
+      let current = null;
+
+      const dotsOf = dot => Array.from(dot.parentElement.children).filter(d => d.matches('.home-dot, .sti-v149-dot'));
+      function titleOf(dot) {
+        const i = dotsOf(dot).indexOf(dot);
+        if (dot.classList.contains('sti-v149-dot')) return STI_TITLES[i] || '';
+        const img = document.querySelector('.slide[data-slide-index="' + i + '"] .slide-media');
+        return img ? (img.getAttribute('alt') || '') : '';
+      }
+      function magnify(dot) {
+        const all = dotsOf(dot), i = all.indexOf(dot);
+        all.forEach((d, j) => {
+          const s = SCALES[Math.abs(i - j)];
+          if (s) d.style.setProperty('transform', 'scale(' + s + ')', 'important');
+          else d.style.removeProperty('transform');
+          if (j === i) d.style.setProperty('background-color', 'rgba(245, 244, 240, 0.95)', 'important');
+          else d.style.removeProperty('background-color');
+        });
+      }
+      function reset(track) {
+        track.querySelectorAll('.home-dot, .sti-v149-dot').forEach(d => {
+          d.style.removeProperty('transform');
+          d.style.removeProperty('background-color');
+        });
+      }
+      function showTip(dot) {
+        const t = titleOf(dot);
+        if (!t) { tip.classList.remove('is-on'); return; }
+        tip.textContent = t;
+        tip.classList.toggle('keep-case', t === t.toLowerCase());   // e.g. tfkpourlafindumonde?
+        const r = dot.getBoundingClientRect();
+        const w = tip.offsetWidth, margin = 16;
+        let left = r.left + r.width / 2 - w / 2;
+        left = Math.max(margin, Math.min(window.innerWidth - margin - w, left));
+        tip.style.left = left + 'px';
+        tip.style.top = (r.top - 26) + 'px';
+        tip.classList.add('is-on');
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        document.body.appendChild(tip);
+        document.addEventListener('mouseover', e => {
+          const dot = e.target.closest && e.target.closest('.home-dot, #stiDots .sti-v149-dot');
+          if (!dot || dot === current) return;
+          current = dot;
+          magnify(dot);
+          showTip(dot);
+        });
+        document.addEventListener('mouseout', e => {
+          if (!current) return;
+          const to = e.relatedTarget;
+          const track = current.parentElement;
+          if (to && track.contains(to)) return;       // still on the row: the next dot takes over
+          reset(track);
+          tip.classList.remove('is-on');
+          current = null;
+        });
+        // A click changes project: the name stays right, the row stays magnified.
+        document.addEventListener('click', e => {
+          const dot = e.target.closest && e.target.closest('.home-dot, #stiDots .sti-v149-dot');
+          if (dot) setTimeout(() => { if (current === dot) { magnify(dot); showTip(dot); } }, 0);
+        }, true);
+      });
+    })();
+  </script>
+  <script>
+    /* V232: phone menu content (see the V232 style block): each section name in
+       a span that can rise from its mask, and the e-mail / Instagram footer. */
+    document.addEventListener('DOMContentLoaded', function() {
+      const nav = document.getElementById('navMenu');
+      if (!nav) return;
+      nav.querySelectorAll('.nav-link').forEach(link => {
+        if (link.querySelector('.rmi-nav-txt')) return;
+        const t = document.createElement('span');
+        t.className = 'rmi-nav-txt';
+        t.textContent = link.textContent.trim();
+        link.textContent = '';
+        link.appendChild(t);
+      });
+      if (!nav.querySelector('.rmi-nav-foot')) {
+        const foot = document.createElement('div');
+        foot.className = 'rmi-nav-foot';
+        foot.innerHTML = '<a href="mailto:contact@rayanmadeit.com">contact@rayanmadeit.com</a>' +
+                         '<a href="https://www.instagram.com/rayanmade_it/" target="_blank" rel="noopener">Instagram</a>';
+        nav.appendChild(foot);
+      }
+    });
   </script>
 </body>
 </html>
