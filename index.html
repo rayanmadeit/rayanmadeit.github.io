@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 232;</script>
+  <script>window.RMI_SITE_VERSION = 233;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -1871,6 +1871,25 @@
       #navMenu .rmi-nav-foot { display: none !important; }
     }
   </style>
+  <style>
+    /* V233: PHONE COUNTER AT THE BOTTOM RIGHT (Home and Sound to Image, phone
+       held upright). Same bold type on both (the homepage one), a touch smaller
+       and softer. Its exact spot is set by the script at the end of the page:
+       right edge on the menu icon's right edge, centred on the row of dots.
+       Production keeps its counter in the header. */
+    html.rmi-counter-low body.home-active #projectCounter,
+    html.rmi-counter-low body.soundToImage-active #stiCounter {
+      font-family: "Plus Jakarta Sans", -apple-system, sans-serif !important;
+      font-size: 10px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.14em !important;
+      line-height: 1 !important;
+      color: rgba(245, 244, 240, 0.85) !important;
+      margin: 0 !important;
+      transform: none !important;
+      white-space: nowrap !important;
+    }
+  </style>
 </head>
 <body class="home-active theme-dark-interface"> <!-- Toggle home-active class to hide footer dynamically, default to dark interface -->
 
@@ -2059,7 +2078,7 @@
     </div>
   </footer>
 
-  <!-- RAYAN MADE IT — V232 Smartphone Touch & Gesture Engine -->
+  <!-- RAYAN MADE IT — V233 Smartphone Touch & Gesture Engine -->
   <script>
     (function() {
       'use strict';
@@ -3327,6 +3346,62 @@
         nav.appendChild(foot);
       }
     });
+  </script>
+  <script>
+    /* V233: places the phone counter at the bottom right (see the V233 style block). */
+    (function() {
+      const MQ = window.matchMedia('(max-width: 767px) and (orientation: portrait)');
+      const root = document.documentElement;
+      const PROPS = ['position', 'top', 'left', 'right', 'bottom'];
+      const clear = el => el && PROPS.forEach(p => el.style.removeProperty(p));
+
+      function pin(el, rightEdge, centerY) {
+        // Measure where (0,0) lands first, so any parent offset is accounted for.
+        el.style.setProperty('position', 'fixed', 'important');
+        el.style.setProperty('right', 'auto', 'important');
+        el.style.setProperty('bottom', 'auto', 'important');
+        el.style.setProperty('left', '0px', 'important');
+        el.style.setProperty('top', '0px', 'important');
+        const o = el.getBoundingClientRect();
+        el.style.setProperty('left', Math.round(rightEdge - o.width - o.left) + 'px', 'important');
+        el.style.setProperty('top', Math.round(centerY - o.height / 2 - o.top) + 'px', 'important');
+      }
+
+      function place() {
+        const home = document.getElementById('projectCounter');
+        const sti = document.getElementById('stiCounter');
+        const body = document.body;
+        const onHome = body.classList.contains('home-active');
+        const onSti = body.classList.contains('soundToImage-active');
+        if (!MQ.matches || !(onHome || onSti)) {
+          root.classList.remove('rmi-counter-low');
+          clear(home); clear(sti);
+          return;
+        }
+        root.classList.add('rmi-counter-low');
+        const bar = document.querySelector('#menuToggle span');
+        const dots = document.getElementById(onHome ? 'homeDots' : 'stiDots');
+        const el = onHome ? home : sti;
+        if (onHome) clear(sti); else clear(home);
+        if (!bar || !dots || !el) return;
+        const b = bar.getBoundingClientRect(), d = dots.getBoundingClientRect();
+        if (!b.width || !d.height) return;
+        pin(el, b.right, d.top + d.height / 2);
+      }
+
+      let raf = 0;
+      const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => requestAnimationFrame(place)); };
+      document.addEventListener('DOMContentLoaded', () => {
+        schedule();
+        setTimeout(schedule, 600);
+        setTimeout(schedule, 1500);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+        new MutationObserver(schedule).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        window.addEventListener('resize', schedule);
+        window.addEventListener('orientationchange', () => setTimeout(schedule, 300));
+        MQ.addEventListener('change', schedule);
+      });
+    })();
   </script>
 </body>
 </html>
