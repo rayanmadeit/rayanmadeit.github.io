@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 234;</script>
+  <script>window.RMI_SITE_VERSION = 235;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -1893,6 +1893,21 @@
     /* V234: the "Beats" link looks exactly like the other menu items. */
     #navBeats { text-decoration: none; }
     @media (min-width: 768px) { #navBeats { line-height: 14px !important; } }
+    /* V235: the counter fades out while the phone menu is open (it sat on
+       "Instagram"); the services line wraps instead of being cut off. */
+    #projectCounter, #stiCounter { transition: opacity 0.25s ease; }
+    body:has(#navMenu.mobile-active) #projectCounter,
+    body:has(#navMenu.mobile-active) #stiCounter { opacity: 0 !important; visibility: hidden !important; }
+    @media (min-width: 768px) and (max-width: 1240px) {
+      html body #contact .contact-bottom-text {
+        white-space: normal !important;
+        text-align: center !important;
+        text-wrap: balance;
+        box-sizing: border-box !important;
+        width: 88vw !important;
+        max-width: none !important;
+      }
+    }
   </style>
 </head>
 <body class="home-active theme-dark-interface"> <!-- Toggle home-active class to hide footer dynamically, default to dark interface -->
