@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 237;</script>
+  <script>window.RMI_SITE_VERSION = 238;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -82,8 +82,8 @@
     @font-face { font-family: 'Alte Haas Grotesk'; src: url('assets/fonts/AlteHaasGrotesk-Bold.woff') format('woff'); font-weight: 700; font-style: normal; font-display: swap; }
     @font-face { font-family: 'Bootzy'; src: url('assets/fonts/Bootzy.woff') format('woff'); font-weight: 400; font-style: normal; font-display: swap; }
   </style>
-  <link rel="stylesheet" href="styles.css?v=237">
-  <script defer src="script.js?v=237"></script>
+  <link rel="stylesheet" href="styles.css?v=238">
+  <script defer src="script.js?v=238"></script>
   <style>
     /* ==========================================================================
        RAYAN MADE IT — V186 RESPONSIVE MOBILE ADAPTATION
@@ -1963,6 +1963,47 @@
     }
     @media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
       html:not(.rmi-cinema-off) body.production-active #prodDots { display: none; }
+    }
+  </style>
+  <style>
+    /* V238: ONE PLACE FOR THE DOTS ON EVERY TAB. Production and Sound to Image
+       use the homepage's row exactly: centred at the bottom (38px up on
+       computers, 28px on phones), same dot size (5px, the active one 6px),
+       same spacing (10px), same colours. Sound to Image's row used to sit at
+       the bottom right on computers. */
+    html body #prodDots,
+    html body #soundToImage #stiDots.sti-v149-dots {
+      left: 50% !important;
+      right: auto !important;
+      transform: translateX(-50%) !important;
+      bottom: 38px !important;
+      height: 6px !important;
+      gap: 10px !important;
+      align-items: center !important;
+      justify-content: center !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    html body #prodDots .rmi-prod-dot,
+    html body #soundToImage #stiDots .sti-v149-dot {
+      width: 5px !important;
+      height: 5px !important;
+      margin: 0 !important;
+      background: rgba(255, 255, 255, 0.35) !important;
+      transform: none;
+    }
+    html body #prodDots .rmi-prod-dot.active,
+    html body #soundToImage #stiDots .sti-v149-dot.active {
+      width: 6px !important;
+      height: 6px !important;
+      background: rgba(255, 255, 255, 0.95) !important;
+      transform: scale(1.1);
+    }
+    @media (max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px) {
+      html body #prodDots,
+      html body #soundToImage #stiDots.sti-v149-dots {
+        bottom: 28px !important;
+      }
     }
   </style>
 </head>
