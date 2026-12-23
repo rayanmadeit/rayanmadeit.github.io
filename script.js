@@ -661,6 +661,8 @@ document.addEventListener('DOMContentLoaded', () => {
       artist: "Sidi",
       year: 2025,
       role: "Composition & Arrangement",
+      // V236: same wording as the other EPs produced by Rayan Made It
+      creditLine: mainVersion >= 236 ? "EP PRODUCED BY RAYAN MADE IT &middot; COMPOSITION ON EVERY TRACK" : undefined,
       mixing: "Loïc Dubois",
       mastering: "Loïc Dubois",
       cover: "assets/projects/production/heart/cover.jpg",
@@ -678,6 +680,8 @@ document.addEventListener('DOMContentLoaded', () => {
       artist: "Sidi",
       year: 2025,
       role: "Composition & Arrangement",
+      // V236: same wording as the other EP produced by Rayan Made It
+      creditLine: mainVersion >= 236 ? "EP PRODUCED BY RAYAN MADE IT &middot; COMPOSITION ON EVERY TRACK" : undefined,
       mixing: "Loïc Dubois",
       mastering: "Antoine Voidey",
       cover: "assets/projects/production/adieu-la-bas/cover.jpg",
@@ -749,6 +753,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // V236 (2026-12-23): tfkpourlafindumonde? EP (Sean), released 2026-12-10.
+  // Rayan Made It produced the EP and co-composed every track. Kept apart from
+  // the two singles of the same project (VELIB'BLEU, tfkpourlafindumonde?).
+  if (mainVersion >= 236) {
+    projects.push({
+      index: 11,
+      category: "production",
+      type: "ep",
+      title: "tfkpourlafindumonde?",
+      coverKey: "tfkpourlafindumonde-ep", // the single has the same title: keeps their covers apart
+      preserveCase: true,
+      artist: "Sean",
+      year: 2026,
+      role: "EP production & composition",
+      creditLine: "EP PRODUCED BY RAYAN MADE IT &middot; COMPOSITION ON EVERY TRACK",
+      mixing: "Clément Poisson",
+      mastering: "Mathieu Bameulle",
+      cover: "https://i.scdn.co/image/ab67616d0000b273bd6b130f507e064edf7d5547",
+      spotify: "https://open.spotify.com/intl-fr/album/2O7il6THwvPuCUfyVXiS8q",
+      tracklist: [
+        { name: "il pleut dans tes yeux", spotify: "https://open.spotify.com/intl-fr/track/7sLCgcYN3r63FTKXOWukfG" },
+        { name: "tfkpourlafindumonde?", spotify: "https://open.spotify.com/intl-fr/track/2RfHPiHPNRGzfKqNqgs4RW" },
+        { name: "taspasunfeu?", spotify: "https://open.spotify.com/intl-fr/track/03CngwQno3FraEwLhy7rdY" },
+        { name: "skam", spotify: "https://open.spotify.com/intl-fr/track/32bXxGi0HdWPzBphvDs4ae" },
+        { name: "velib'bleu", spotify: "https://open.spotify.com/intl-fr/track/4ApKDX1TSJiDlsLLPkorhY" },
+        { name: "poussière dans l'œil", spotify: "https://open.spotify.com/intl-fr/track/4OWP39UX7QAaAVMHQBqKwo" }
+      ]
+    });
+  }
+
   let productionProjects = projects.filter(p => p.category === 'production');
   if (mainVersion >= 166) {
     const v166OrderTitles = [
@@ -762,9 +796,15 @@ document.addEventListener('DOMContentLoaded', () => {
       "Adieu là-bas",
       "Lately"
     ];
+    const v236Ep = productionProjects.find(p => p.coverKey === "tfkpourlafindumonde-ep");
     productionProjects = v166OrderTitles
-      .map(title => productionProjects.find(p => p.title === title))
+      // V236: with the EP in Production, the single of the same name is left out
+      // (VELIB'BLEU stays as a single).
+      .filter(title => !(v236Ep && title === "tfkpourlafindumonde?"))
+      .map(title => productionProjects.find(p => p.title === title && !p.coverKey))
       .filter(Boolean);
+    // V236: the EP opens Production.
+    if (v236Ep) productionProjects.unshift(v236Ep);
   }
   const soundToImageProjects = projects.filter(p => p.category === 'sound-to-image');
 
@@ -3579,7 +3619,9 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   let isTransitioning = false;
-  window.goToProductionProject = function(newIndex) {
+  // V237: optional dirHint (1 = slide as "next", -1 = as "previous"), used by
+  // the Production dots to jump to any project with the right direction.
+  window.goToProductionProject = function(newIndex, dirHint) {
     if (isTransitioning) return;
 
     const total = productionProjects.length;
@@ -3595,7 +3637,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const previousIndex = activeProdIndex;
     activeProdIndex = newIndex;
 
-    animateProductionTransition(previousIndex, activeProdIndex);
+    animateProductionTransition(previousIndex, activeProdIndex, mainVersion >= 237 ? dirHint : undefined);
   };
 
   window.nextProductionProject = function() {
@@ -3614,6 +3656,7 @@ document.addEventListener('DOMContentLoaded', () => {
     total: () => productionProjects.length,
     isTransitioning: () => isTransitioning,
     isListeningClosed: () => productionListeningStateV74 === 'closed',
+    titles: () => productionProjects.map(p => p.title),   // V237: Production dots
     html: (i) => getProductionProjectHTML_V74(i),
     lock: (v) => { isTransitioning = !!v; },
     commit: (i) => {
@@ -3623,7 +3666,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  function animateProductionTransition(prevIdx, nextIdx) {
+  function animateProductionTransition(prevIdx, nextIdx, dirHint) {
     const view = document.getElementById('productionEditorialView');
     if (!view) {
       isTransitioning = false;
@@ -3675,7 +3718,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const total = productionProjects.length;
-      const isNext = (nextIdx === (prevIdx + 1) % total) || (prevIdx === total - 1 && nextIdx === 0);
+      const isNext = dirHint ? dirHint > 0 : ((nextIdx === (prevIdx + 1) % total) || (prevIdx === total - 1 && nextIdx === 0));
 
       // 1. Prepare ADJACENT slot with next project HTML
       slotAdjacent.innerHTML = getProductionProjectHTML_V74(nextIdx);
@@ -7961,10 +8004,10 @@ document.addEventListener('DOMContentLoaded', () => {
     );
     const resolvedSrc = (useSpotifyCover && spotifyCoverCache[proj.spotify]) || fallbackUrl;
     if (useSpotifyCover) {
-      loadSpotifyVisualAsync(proj.spotify, proj.title);
+      loadSpotifyVisualAsync(proj.spotify, proj.coverKey || proj.title);
     }
 
-    const mediaHtml = `<img class="v74-cover-img" src="${resolvedSrc}" alt="${proj.title}" data-proj-title="${proj.title}">`;
+    const mediaHtml = `<img class="v74-cover-img" src="${resolvedSrc}" alt="${proj.title}" data-proj-title="${proj.coverKey || proj.title}">`;
 
     let tracksHtml = '';
     let mainEmbedUrl = '';
@@ -7977,7 +8020,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tracksHtml += `
           <div class="v74-ep-track-row ${activeClass}" onclick="window.playEPTrackV74('${trackEmbedUrl}', this)">
             <span class="v74-ep-track-number">${trackNum}</span>
-            <span class="v74-ep-track-name">${track.name}</span>
+            <span class="v74-ep-track-name"${proj.preserveCase ? ' style="text-transform: none !important;"' : ''}>${track.name}</span>
           </div>
         `;
       });
@@ -7993,7 +8036,9 @@ document.addEventListener('DOMContentLoaded', () => {
       mainEmbedUrl = getSpotifyEmbedUrl(proj.spotify);
     }
 
-    const metaString = `RAYAN MADE IT &mdash; ${proj.role.toUpperCase()} &middot; ${proj.year}${proj.mixing ? ` &middot; MIX ${proj.mixing.toUpperCase()}` : ''}${proj.mastering ? ` &middot; MASTER ${proj.mastering.toUpperCase()}` : ''}`;
+    const metaString = proj.creditLine
+      ? `${proj.creditLine} &middot; ${proj.year}${proj.mixing ? ` &middot; MIX ${proj.mixing.toUpperCase()}` : ''}${proj.mastering ? ` &middot; MASTER ${proj.mastering.toUpperCase()}` : ''}`
+      : `RAYAN MADE IT &mdash; ${proj.role.toUpperCase()} &middot; ${proj.year}${proj.mixing ? ` &middot; MIX ${proj.mixing.toUpperCase()}` : ''}${proj.mastering ? ` &middot; MASTER ${proj.mastering.toUpperCase()}` : ''}`;
     const divider = " &nbsp;&nbsp;&middot;&nbsp;&nbsp; ";
     const metaRepeated = `${metaString}${divider}${metaString}${divider}`;
 

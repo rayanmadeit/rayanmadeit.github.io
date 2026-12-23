@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Published site: script.js reads the site version from this value
        (working files read it from their name, index_rayanmadeit_V###.html). -->
-  <script>window.RMI_SITE_VERSION = 235;</script>
+  <script>window.RMI_SITE_VERSION = 237;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Rayan Made It — Paris-based composer and sound artist. Music production and sound design for artists, films and images.">
   <title>Rayan Made It — Music Production &amp; Sound Design</title>
@@ -1879,6 +1879,7 @@
        right edge on the menu icon's right edge, centred on the row of dots.
        Production keeps its counter in the header. */
     html.rmi-counter-low body.home-active #projectCounter,
+    html.rmi-counter-low body.production-active #projectCounter,
     html.rmi-counter-low body.soundToImage-active #stiCounter {
       font-family: "Plus Jakarta Sans", -apple-system, sans-serif !important;
       font-size: 10px !important;
@@ -1907,6 +1908,61 @@
         width: 88vw !important;
         max-width: none !important;
       }
+    }
+  </style>
+  <style>
+    /* V237: PRODUCTION DOTS. A row of dots at the bottom of Production, one
+       per project, like the homepage and Sound to Image: tap or click one to
+       jump straight to that project (the rail slides in the right direction).
+       On computers the V231 magnifier and project name work on it too. On
+       phones the row fades out while a player is open, and the counter sits at
+       its right (V233). */
+    #prodDots { display: none; }
+    body.production-active #prodDots {
+      display: flex;
+      position: fixed;
+      left: 50%;
+      bottom: 34px;
+      transform: translateX(-50%);
+      z-index: 40;
+      gap: 10px;
+      align-items: center;
+      transition: opacity 0.3s ease;
+    }
+    #prodDots .rmi-prod-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      border: 0;
+      padding: 0;
+      margin: 0;
+      background: rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+    }
+    #prodDots .rmi-prod-dot.active {
+      background: rgba(255, 255, 255, 0.95);
+      transform: scale(1.15);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      #prodDots .rmi-prod-dot { position: relative; }
+      #prodDots .rmi-prod-dot::before { content: ""; position: absolute; inset: -11px -6px; }
+    }
+    @media (max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px) {
+      body.production-active #prodDots {
+        bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+        gap: 6px;
+      }
+      #prodDots .rmi-prod-dot { position: relative; }
+      #prodDots .rmi-prod-dot::before { content: ""; position: absolute; inset: -12px -3px; }
+      body.production-active:has(#v86SlotCurrent .v74-production-stage.state-open, #v86SlotCurrent .v74-production-stage.state-opening, #v86SlotCurrent .v74-production-stage.is-listening) #prodDots {
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+    @media (hover: none) and (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+      html:not(.rmi-cinema-off) body.production-active #prodDots { display: none; }
     }
   </style>
 </head>
@@ -2214,7 +2270,7 @@
 
         const prodSection = document.getElementById('production');
         if (!prodSection || !prodSection.classList.contains('active')) return;
-        if (touchTarget && touchTarget.closest('.menu-toggle, #menuToggle, nav, .nav-link, .nav-links-wrapper, .v74-close-btn, .v74-spotify, .v74-ep-tracklist')) return;
+        if (touchTarget && touchTarget.closest('.menu-toggle, #menuToggle, nav, .nav-link, .nav-links-wrapper, .v74-close-btn, .v74-spotify, .v74-ep-tracklist, #prodDots')) return;
         // V217: vertical gestures are handled by the finger-drag (see below).
         if (window.__rmiProdDrag && window.__rmiProdDrag.handles()) return;
         if (document.getElementById('navMenu')?.classList.contains('mobile-active')) return;
@@ -2811,7 +2867,7 @@
     (function() {
       const MOBILE_MQ = '(max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px)';
       const OPEN = ['state-open', 'state-opening', 'is-listening', 'is-panel-shown', 'state-closing'];
-      const EXCLUDE = '.menu-toggle, #menuToggle, nav, .nav-link, .nav-links-wrapper, .v74-close-btn, .v74-spotify, .v74-ep-tracklist, .rmi-fs-btn';
+      const EXCLUDE = '.menu-toggle, #menuToggle, nav, .nav-link, .nav-links-wrapper, .v74-close-btn, .v74-spotify, .v74-ep-tracklist, .rmi-fs-btn, #prodDots';
       const DECIDE_PX = 8;
       const COMMIT_RATIO = 0.18;
       const FLICK_SPEED = 0.35;                       // px per ms
@@ -3293,10 +3349,14 @@
       tip.className = 'rmi-dot-tip';
       let current = null;
 
-      const dotsOf = dot => Array.from(dot.parentElement.children).filter(d => d.matches('.home-dot, .sti-v149-dot'));
+      const dotsOf = dot => Array.from(dot.parentElement.children).filter(d => d.matches('.home-dot, .sti-v149-dot, .rmi-prod-dot'));
       function titleOf(dot) {
         const i = dotsOf(dot).indexOf(dot);
         if (dot.classList.contains('sti-v149-dot')) return STI_TITLES[i] || '';
+        if (dot.classList.contains('rmi-prod-dot')) {   // V237
+          const h = window.__rmiProductionHooks;
+          return (h && h.titles && h.titles()[i]) || '';
+        }
         const img = document.querySelector('.slide[data-slide-index="' + i + '"] .slide-media');
         return img ? (img.getAttribute('alt') || '') : '';
       }
@@ -3311,7 +3371,7 @@
         });
       }
       function reset(track) {
-        track.querySelectorAll('.home-dot, .sti-v149-dot').forEach(d => {
+        track.querySelectorAll('.home-dot, .sti-v149-dot, .rmi-prod-dot').forEach(d => {
           d.style.removeProperty('transform');
           d.style.removeProperty('background-color');
         });
@@ -3333,7 +3393,7 @@
       document.addEventListener('DOMContentLoaded', () => {
         document.body.appendChild(tip);
         document.addEventListener('mouseover', e => {
-          const dot = e.target.closest && e.target.closest('.home-dot, #stiDots .sti-v149-dot');
+          const dot = e.target.closest && e.target.closest('.home-dot, #stiDots .sti-v149-dot, #prodDots .rmi-prod-dot');
           if (!dot || dot === current) return;
           current = dot;
           magnify(dot);
@@ -3350,7 +3410,7 @@
         });
         // A click changes project: the name stays right, the row stays magnified.
         document.addEventListener('click', e => {
-          const dot = e.target.closest && e.target.closest('.home-dot, #stiDots .sti-v149-dot');
+          const dot = e.target.closest && e.target.closest('.home-dot, #stiDots .sti-v149-dot, #prodDots .rmi-prod-dot');
           if (dot) setTimeout(() => { if (current === dot) { magnify(dot); showTip(dot); } }, 0);
         }, true);
       });
@@ -3416,16 +3476,17 @@
         const body = document.body;
         const onHome = body.classList.contains('home-active');
         const onSti = body.classList.contains('soundToImage-active');
-        if (!MQ.matches || !(onHome || onSti)) {
+        const onProd = body.classList.contains('production-active');   // V237
+        if (!MQ.matches || !(onHome || onSti || onProd)) {
           root.classList.remove('rmi-counter-low');
           clear(home); clear(sti);
           return;
         }
         root.classList.add('rmi-counter-low');
         const bar = document.querySelector('#menuToggle span');
-        const dots = document.getElementById(onHome ? 'homeDots' : 'stiDots');
-        const el = onHome ? home : sti;
-        if (onHome) clear(sti); else clear(home);
+        const dots = document.getElementById(onHome ? 'homeDots' : onProd ? 'prodDots' : 'stiDots');
+        const el = onSti ? sti : home;
+        if (onSti) clear(home); else clear(sti);
         if (!bar || !dots || !el) return;
         const b = bar.getBoundingClientRect(), d = dots.getBoundingClientRect();
         if (!b.width || !d.height) return;
@@ -3444,6 +3505,69 @@
         window.addEventListener('orientationchange', () => setTimeout(schedule, 300));
         MQ.addEventListener('change', schedule);
       });
+    })();
+  </script>
+  <script>
+    /* V237: PRODUCTION DOTS (see the V237 style block). */
+    (function() {
+      let dots = null;
+      const hooks = () => window.__rmiProductionHooks;
+      function sync() {
+        const h = hooks();
+        if (!h || !dots) return;
+        const i = h.getIndex();
+        Array.from(dots.children).forEach((d, j) => d.classList.toggle('active', j === i));
+      }
+      function build() {
+        const h = hooks();
+        if (!h || !h.titles) { setTimeout(build, 60); return; }
+        dots = document.createElement('div');
+        dots.id = 'prodDots';
+        dots.className = 'rmi-prod-dots';
+        h.titles().forEach((t, i) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'rmi-prod-dot';
+          b.setAttribute('aria-label', 'Project ' + (i + 1) + ': ' + t);
+          b.addEventListener('click', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            const cur = hooks().getIndex();
+            if (i === cur || hooks().isTransitioning()) return;
+            window.goToProductionProject(i, i > cur ? 1 : -1);
+          });
+          dots.appendChild(b);
+        });
+        document.body.appendChild(dots);
+        // The row lives outside the Production section: a wheel / trackpad
+        // swipe over it is handed to the section, so it still changes project.
+        dots.addEventListener('wheel', e => {
+          const sec = document.querySelector('#v86SlotCurrent .v74-production-stage') || document.getElementById('production');
+          if (!sec) return;
+          e.preventDefault();
+          sec.dispatchEvent(new WheelEvent('wheel', { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, bubbles: true, cancelable: true }));
+        }, { passive: false });
+        sync();
+        // The counter changes with every project change (swipe, wheel, drag, dots).
+        const counter = document.getElementById('projectCounter');
+        if (counter) new MutationObserver(sync).observe(counter, { childList: true, characterData: true, subtree: true });
+        // Coming back to the homepage: its counter showed the last Production
+        // number until the next slide change. It shows the homepage's again.
+        let wasHome = document.body.classList.contains('home-active');
+        new MutationObserver(() => {
+          sync();
+          const isHome = document.body.classList.contains('home-active');
+          if (isHome && !wasHome && counter) {
+            const hd = Array.from(document.querySelectorAll('#homeDotsTrack .home-dot'));
+            const i = hd.findIndex(d => d.classList.contains('active'));
+            if (i >= 0) counter.textContent = String(i + 1).padStart(2, '0') + ' / ' + String(hd.length).padStart(2, '0');
+            setTimeout(() => window.dispatchEvent(new Event('resize')), 450);   // re-place the phone counter
+          }
+          wasHome = isHome;
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        window.dispatchEvent(new Event('resize'));   // lets the phone counter (V233) find the new row
+      }
+      document.addEventListener('DOMContentLoaded', () => setTimeout(build, 0));
     })();
   </script>
 </body>
